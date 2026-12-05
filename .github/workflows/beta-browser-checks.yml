@@ -49,6 +49,19 @@ jobs:
                 assert.equal(await nav.getByRole('button',{name:label,exact:true}).getAttribute('aria-current'),'page');
                 console.log('PASS tab '+label);
               }
+              const storageKey='minekonomi-wrapped-beta:min-ekonomi-state';
+              const spend=async (amount)=>{
+                const input=page.getByRole('textbox',{name:'Nöjespengar',exact:true});
+                if(!await input.isVisible())await page.getByRole('button',{name:/Stäm av saldo · ändra nöjespengar/}).click();
+                await input.fill(String(amount));
+                await input.blur();
+                await page.waitForFunction(({key,amount})=>Object.values(JSON.parse(localStorage.getItem(key)||'{}').spendingByMonth||{}).includes(amount),{key:storageKey,amount});
+              };
+              await spend(1234);
+              await page.reload();
+              await nav.waitFor();
+              assert.ok(await page.evaluate(key=>Object.values(JSON.parse(localStorage.getItem(key)).spendingByMonth).includes(1234),storageKey));
+              console.log('PASS edited value survives reload');
               await page.getByRole('button',{name:'Inställningar',exact:true}).click();
               await page.getByRole('button',{name:/Krypterad säkerhetskopia/}).click();
               await page.getByRole('button',{name:'Testa krypteringen (utan privata uppgifter)'}).click();
@@ -69,11 +82,34 @@ jobs:
               console.log('PASS encrypted download');
               await page.getByRole('button',{name:'Återställ',exact:true}).click();
               await page.getByLabel('Välj krypterad fil',{exact:true}).setInputFiles({name:'synthetic.txt',mimeType:'text/plain',buffer:Buffer.from(raw)});
+              await page.getByLabel('Lösenord',{exact:true}).fill('wrong-synthetic-password');
+              await page.getByRole('button',{name:'Dekryptera och granska'}).click();
+              await page.getByText('Fel lösenord eller skadad säkerhetskopia.',{exact:false}).waitFor({timeout:35000});
+              assert.equal(await page.getByText('Säkerhetskopian kan läsas',{exact:false}).count(),0);
+              console.log('PASS wrong password rejected');
               await page.getByLabel('Lösenord',{exact:true}).fill('only-synthetic-test-password');
               await page.getByRole('button',{name:'Dekryptera och granska'}).click();
               await page.getByText('Säkerhetskopian kan läsas',{exact:false}).waitFor({timeout:35000});
               await page.getByRole('button',{name:'Avsluta kontroll utan återställning'}).click();
               console.log('PASS preview without restoring');
+              await page.reload();
+              await nav.waitFor();
+              await spend(5678);
+              await page.getByRole('button',{name:'Inställningar',exact:true}).click();
+              await page.getByRole('button',{name:/Krypterad säkerhetskopia/}).click();
+              await page.getByRole('button',{name:'Återställ',exact:true}).click();
+              await page.getByLabel('Välj krypterad fil',{exact:true}).setInputFiles({name:'synthetic.txt',mimeType:'text/plain',buffer:Buffer.from(raw)});
+              await page.getByLabel('Lösenord',{exact:true}).fill('only-synthetic-test-password');
+              await page.getByRole('button',{name:'Dekryptera och granska'}).click();
+              await page.getByText('Säkerhetskopian kan läsas',{exact:false}).waitFor({timeout:35000});
+              assert.ok(await page.evaluate(key=>Object.values(JSON.parse(localStorage.getItem(key)).spendingByMonth).includes(5678),storageKey));
+              page.once('dialog',d=>d.accept());
+              await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.getByRole('button',{name:'Återställ hela appen från denna kopia',exact:true}).click()]);
+              await nav.waitFor();
+              const states=await page.evaluate(key=>({current:JSON.parse(localStorage.getItem(key)),previous:JSON.parse(localStorage.getItem('minekonomi-wrapped-beta:min-ekonomi-fore-aterstall'))}),storageKey);
+              assert.ok(Object.values(states.current.spendingByMonth).includes(1234),'restored original data');
+              assert.ok(Object.values(states.previous.spendingByMonth).includes(5678),'previous data preserved');
+              console.log('PASS full encrypted restore and pre-restore snapshot');
               assert.deepEqual(errors,[]);
               console.log('PASS no unhandled page errors');
             } finally {await browser.close();}
