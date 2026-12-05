@@ -2,8 +2,8 @@
 <html lang="sv">
 <head>
 <meta charset="utf-8">
-<title>Min Ekonomi – Design 3.0 Beta</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Min Ekonomi – Beta</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FBFAF8">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Min Ekonomi">
@@ -424,53 +424,62 @@ function MinEkonomi() {
         setViewY(y);
         setViewM(m);
     }, []);
+    // Do not recalculate payroll when navigation, settings visibility or theme changes.
+    const monthlyView = (0, react_1.useMemo)(() => {
+        if (!state || loading || lasFel) return null;
+        const regler = (0, avtal_js_1.reglerFor)(state.settings);
+        const currentFastLon = (0, lonebas_js_1.fastLonForMonth)(state.settings, viewY, viewM);
+        // Schemat visar vad du arbetar in den här månaden.
+        const workedOB = (0, ob_js_1.computeMonthOB)(viewY, viewM, state.overrides, currentFastLon, regler);
+        const workedOT = (0, ob_js_1.computeMonthOvertime)(viewY, viewM, state.overtimeEntries, currentFastLon);
+        // Lönevyn visar vad som betalas ut — rörliga delar kommer en månad senare.
+        const [rY, rM] = (0, lonebas_js_1.rorligtSourceMonth)(state, viewY, viewM);
+        const currentMonthKey = (0, hjalpare_js_1.monthKeyOf)(viewY, viewM);
+        // Samma beräkning som prognosen och årskortet använder. Tidigare fanns en
+        // egen kopia här, och två kopior av samma logik glider isär förr eller senare.
+        const g = (0, lon_js_1.monthGross)(state, viewY, viewM);
+        const workedSjuk = (0, sjuk_js_1.sickAdjustments)(state, viewY, viewM, currentFastLon); // det som arbetas in
+        const workedVab = (0, sjuk_js_1.vabAdjustments)(state, viewY, viewM, currentFastLon);
+        const engangsProcent = (0, lon_js_1.engangsRateForYear)(state, viewY);
+        const netto = g.facit
+            ? g.brutto - g.skatt + g.extra.net
+            : (0, skatt_js_1.netForMonth)(g.tabellGross, g.engangsGross, g.extra.net, state.settings, engangsProcent, viewY);
+        const monthCalc = {
+            ...workedOB,
+            // Schemats siffror (arbetad månad)
+            workedObKr: workedOB.kr,
+            workedOvertidKr: workedOT.kr,
+            // Vilken månad de utbetalda rörliga delarna kommer ifrån
+            rorligFranManad: rM,
+            rorligFranAr: rY,
+            obKr: g.ob.kr,
+            overtidKr: g.ot.kr,
+            extraGross: g.extra.gross,
+            extraNet: g.extra.net,
+            semesterKr: g.semesterKr,
+            atfKr: g.atfKr,
+            engangsProcent,
+            sjuk: g.sjuk,
+            workedSjuk,
+            vab: g.vab,
+            workedVab,
+            bruttolon: g.brutto,
+            netto,
+            facit: g.facit || null,
+        };
+        const familyTotal = (0, utgifter_js_1.sumExpenses)(state.familyExpenses, currentMonthKey);
+        const privateTotal = (0, utgifter_js_1.sumExpenses)(state.privateExpenses, currentMonthKey);
+        return { monthCalc, familyTotal, privateTotal };
+    }, [state, viewY, viewM, loading, lasFel]);
+    (0, react_1.useLayoutEffect)(() => {
+        window.scrollTo(0,0);
+    }, [tab]);
     if (lasFel)
         return react_1.default.createElement(nodskarm_jsx_1.NodSkarm, { variant: "las", fel: lasFel.fel });
     if (loading || !state) {
         return (react_1.default.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "center", height: 500, fontFamily: tema_js_1.FONT, color: tema_js_1.C.sub } }, "Laddar din ekonomi \u2026"));
     }
-    const regler = (0, avtal_js_1.reglerFor)(state.settings);
-    const currentFastLon = (0, lonebas_js_1.fastLonForMonth)(state.settings, viewY, viewM);
-    // Schemat visar vad du arbetar in den här månaden.
-    const workedOB = (0, ob_js_1.computeMonthOB)(viewY, viewM, state.overrides, currentFastLon, regler);
-    const workedOT = (0, ob_js_1.computeMonthOvertime)(viewY, viewM, state.overtimeEntries, currentFastLon);
-    // Lönevyn visar vad som betalas ut — rörliga delar kommer en månad senare.
-    const [rY, rM] = (0, lonebas_js_1.rorligtSourceMonth)(state, viewY, viewM);
-    const currentMonthKey = (0, hjalpare_js_1.monthKeyOf)(viewY, viewM);
-    // Samma beräkning som prognosen och årskortet använder. Tidigare fanns en
-    // egen kopia här, och två kopior av samma logik glider isär förr eller senare.
-    const g = (0, lon_js_1.monthGross)(state, viewY, viewM);
-    const workedSjuk = (0, sjuk_js_1.sickAdjustments)(state, viewY, viewM, currentFastLon); // det som arbetas in
-    const workedVab = (0, sjuk_js_1.vabAdjustments)(state, viewY, viewM, currentFastLon);
-    const engangsProcent = (0, lon_js_1.engangsRateForYear)(state, viewY);
-    const netto = g.facit
-        ? g.brutto - g.skatt + g.extra.net
-        : (0, skatt_js_1.netForMonth)(g.tabellGross, g.engangsGross, g.extra.net, state.settings, engangsProcent, viewY);
-    const monthCalc = {
-        ...workedOB,
-        // Schemats siffror (arbetad månad)
-        workedObKr: workedOB.kr,
-        workedOvertidKr: workedOT.kr,
-        // Vilken månad de utbetalda rörliga delarna kommer ifrån
-        rorligFranManad: rM,
-        rorligFranAr: rY,
-        obKr: g.ob.kr,
-        overtidKr: g.ot.kr,
-        extraGross: g.extra.gross,
-        extraNet: g.extra.net,
-        semesterKr: g.semesterKr,
-        atfKr: g.atfKr,
-        engangsProcent,
-        sjuk: g.sjuk,
-        workedSjuk,
-        vab: g.vab,
-        workedVab,
-        bruttolon: g.brutto,
-        netto,
-        facit: g.facit || null,
-    };
-    const familyTotal = (0, utgifter_js_1.sumExpenses)(state.familyExpenses, currentMonthKey);
-    const privateTotal = (0, utgifter_js_1.sumExpenses)(state.privateExpenses, currentMonthKey);
+    const { monthCalc, familyTotal, privateTotal } = monthlyView;
     const TABS = [
         { id: "overview", label: "Översikt", icon: lucide_react_1.Home },
         { id: "schedule", label: "Schema", icon: lucide_react_1.CalendarDays },
@@ -479,7 +488,7 @@ function MinEkonomi() {
     ];
     return (react_1.default.createElement("div", { className:"me-app", "data-me-tab":tab, style: { fontFamily: tema_js_1.FONT, background: tema_js_1.C.bg, minHeight: "100vh", color: tema_js_1.C.text } },
         react_1.default.createElement(byggstenar_jsx_1.GlobalStyle, null),
-        react_1.default.createElement("div", { style: { maxWidth: bred ? 1040 : 480, margin: "0 auto", padding: bred ? "0 26px 116px" : "0 16px 116px", position: "relative" } },
+        react_1.default.createElement("div", { style: { maxWidth: bred ? 1040 : 480, margin: "0 auto", padding: bred ? "0 26px calc(116px + env(safe-area-inset-bottom))" : "0 max(16px, env(safe-area-inset-right)) calc(116px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left))", position: "relative" } },
             react_1.default.createElement("div", { style: { position: "absolute", top: 28, right: 16, zIndex: 5 } },
                 react_1.default.createElement(byggstenar_jsx_1.IconBtn, { icon: lucide_react_1.Settings, onClick: () => {setSettingsStart(null);setShowSettings(true);}, label: "Inst\u00E4llningar" })),
             react_1.default.createElement("div", { key: tab, className: "me-view" },
@@ -6348,7 +6357,7 @@ function Sheet({ title, onClose, children }) {
             alignItems: "flex-end",
             zIndex: 50,
         }, onClick: onClose },
-        react_1.default.createElement("div", { className: "me-sheet", onClick: (e) => e.stopPropagation(), style: {
+        react_1.default.createElement("div", { className: "me-sheet", role:"dialog", "aria-modal":true, "aria-label":title, onClick: (e) => e.stopPropagation(), style: {
                 background: tema_js_1.C.bg,
                 width: "100%",
                 // På en bred skärm blir arket ett ark, inte en vägg.
@@ -6364,7 +6373,7 @@ function Sheet({ title, onClose, children }) {
             react_1.default.createElement("div", { style: { width: 36, height: 4, background: tema_js_1.C.faint, borderRadius: 2, margin: "6px auto 14px" } }),
             react_1.default.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 } },
                 react_1.default.createElement("div", { style: { fontSize: 19, fontWeight: 800 } }, title),
-                react_1.default.createElement("button", { onClick: onClose, "aria-label": "St\u00E4ng", style: { border: "none", background: tema_js_1.C.fill, width: 30, height: 30, borderRadius: 9, cursor: "pointer" } },
+                react_1.default.createElement("button", { onClick: onClose, "aria-label": "St\u00E4ng", style: { border: "none", background: tema_js_1.C.fill, width: 44, height: 44, flexShrink:0, borderRadius: 12, cursor: "pointer" } },
                     react_1.default.createElement(lucide_react_1.X, { size: 16, style: { margin: "0 auto" } }))),
             children)));
 }
@@ -7365,11 +7374,22 @@ exports.GLOBAL_CSS = `
 .me-heat-detail strong {color:var(--me-gold);}
 .me-heat-cell,.me-shift-cell {transition:transform 150ms ease,box-shadow 180ms ease,background-color 180ms ease;}
 .me-flikrad {bottom:calc(8px + env(safe-area-inset-bottom)) !important;left:12px !important;right:12px !important;z-index:30;max-width:560px;margin:0 auto;border-radius:24px;border:1px solid var(--me-line) !important;padding:6px !important;box-shadow:0 12px 40px #0003;}
-.me-nav-item {flex:1;min-width:0;border-radius:18px;padding:8px 2px 7px !important;transition:background-color .2s ease,color .2s ease,transform .15s ease;}
+.me-nav-item {flex:1;min-width:0;min-height:48px;border-radius:18px;padding:8px 2px 7px !important;transition:background-color .2s ease,color .2s ease,transform .15s ease;}
 .me-nav-item[aria-current=page] {background:var(--me-gold-soft) !important;color:var(--me-gold) !important;}
 .me-nav-item[aria-current=page] svg {animation:me-nav-in .24s ease-out;}
 .me-amount-enter {display:inline-block;animation:me-amount-in .38s cubic-bezier(.2,.8,.2,1) both;}
-.me-sheet {box-shadow:0 -16px 60px #0003;}
+.me-sheet {box-shadow:0 -16px 60px #0003;overscroll-behavior:contain;scroll-padding-bottom:24px;}
+.me-app button:focus-visible,.me-app [role="button"]:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
+.me-app input,.me-app select,.me-app textarea {max-width:100%;box-sizing:border-box;}
+@media (max-width:600px) {
+  .me-app input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),.me-app select,.me-app textarea {font-size:16px !important;}
+  .me-flikrad {backdrop-filter:blur(10px) !important;-webkit-backdrop-filter:blur(10px) !important;left:max(12px,env(safe-area-inset-left)) !important;right:max(12px,env(safe-area-inset-right)) !important;}
+}
+@media (max-width:350px) {
+  .me-flikrad {left:6px !important;right:6px !important;}
+  .me-nav-item span {font-size:10px !important;}
+  .me-quick {padding:10px;}
+}
 @keyframes me-mix-grow {from{transform:scaleX(.05);opacity:.2;}to{transform:scaleX(1);opacity:1;}}
 @keyframes me-nav-in {from{transform:translateY(3px);opacity:.5;}to{transform:none;opacity:1;}}
 @keyframes me-amount-in {from{transform:translateY(5px);opacity:.3;}to{transform:none;opacity:1;}}
@@ -7884,7 +7904,7 @@ function SkuldSheet({ item, monthKey, monthLabel, onClose, onSave, onRemove }) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BUILD_ID = void 0;
-exports.BUILD_ID = "design-3.9.3-backup-validation";
+exports.BUILD_ID = "design-3.9.4-mobile-performance";
 
 }};const cache={};function load(id){if(id==='react')return vv.default;if(id==='react-dom/client')return yv;if(id==='lucide-react')return load('icons.jsx');if(cache[id])return cache[id].exports;if(!modules[id])throw Error('Module not found '+id);const m=cache[id]={exports:{}};modules[id](m,m.exports,s=>{if(!s.startsWith('.'))return load(s);const bits=id.split('/');bits.pop();for(const p of s.split('/')){if(p==='..')bits.pop();else if(p!=='.')bits.push(p);}return load(bits.join('/'));});return m.exports;}
 load('entry.jsx');})();
