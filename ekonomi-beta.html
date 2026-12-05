@@ -877,6 +877,7 @@ function SettingsSheet({ state, setState, onClose, aterstall }) {
     const upd = (field, v) => setState((s) => ({ ...s, settings: { ...s.settings, [field]: v } }));
     const [showAddLon, setShowAddLon] = (0, react_1.useState)(false);
     const [avancerat, setAvancerat] = (0, react_1.useState)(false);
+    const [section,setSection]= (0,react_1.useState)(null);
     const [facitText, setFacitText] = (0, react_1.useState)("");
     const [facitMsg, setFacitMsg] = (0, react_1.useState)(null);
     const lonFacit = state.lonFacit || {};
@@ -1004,7 +1005,7 @@ function SettingsSheet({ state, setState, onClose, aterstall }) {
             setKopiaFel("Kopian gick inte att läsa.");
         }
     };
-    return (react_1.default.createElement(byggstenar_jsx_1.Sheet, { title: "Inst\u00E4llningar", onClose: onClose },
+    const sheet = (react_1.default.createElement(byggstenar_jsx_1.Sheet, { title: "Inst\u00E4llningar", onClose: onClose },
         react_1.default.createElement(byggstenar_jsx_1.FieldRow, { label: "Fast l\u00F6n \u2014 l\u00F6ne\u00E4ndringar" },
             react_1.default.createElement("div", { style: { border: `1px solid ${tema_js_1.C.divider}`, borderRadius: 12, overflow: "hidden" } }, lonList.map((h, idx) => (react_1.default.createElement("div", { key: h.from + idx, style: {
                     display: "flex",
@@ -1306,6 +1307,38 @@ function SettingsSheet({ state, setState, onClose, aterstall }) {
             "Version ",
             version_js_1.BUILD_ID),
         showAddLon && react_1.default.createElement(AddLonSheet, { onClose: () => setShowAddLon(false), onSave: addLon, suggest: lonList[lonList.length - 1] })));
+    const R=react_1.default,h=R.createElement;
+    const groups=[
+      {id:"salary",icon:"¤",title:"Lön och skatt",sub:"Lönerevisioner, skatt och ersättningar",color:"var(--me-gold)",bg:"var(--me-gold-soft)",labels:["Fast lön — löneändringar","Skatt","Arbetstidsförkortning (% av årslönen)"]},
+      {id:"spec",icon:"✓",title:"Lönespecifikationer",sub:"Verifierade månads- och årsbelopp",color:"var(--me-gold)",bg:"var(--me-gold-soft)",labels:["Lönespecar"]},
+      {id:"work",icon:"◷",title:"Arbete och schema",sub:"Semester, avtal och skiftcykel",color:"var(--me-violet)",bg:"var(--me-violet-bg)",labels:["Semesterdagar per år","Kollektivavtal","Förskjut schemat","Veckoarbetstid, Unionen (h)","Sjuklön på OB"]},
+      {id:"family",icon:"♡",title:"Familjeekonomi",sub:"Lindas betalningsintervall",color:"var(--me-green)",bg:"var(--me-save-bg)",labels:["Lindas intervall — min (kr)","Lindas intervall — max (kr)"]},
+      {id:"savings",icon:"↗",title:"Sparande",sub:"Startsaldo och sparmål",color:"var(--me-green)",bg:"var(--me-save-bg)",labels:["Startsaldo (kr)","Startsaldot gäller från","Sparmål (kr)"]},
+      {id:"appearance",icon:"◐",title:"Utseende",sub:"Ljust, mörkt eller automatiskt",color:"var(--me-blue)",bg:"var(--me-blue-bg)",labels:["Utseende"]},
+      {id:"backup",icon:"⇩",title:"Data och säkerhetskopior",sub:"Export, import och lokala kopior",color:"var(--me-blue)",bg:"var(--me-blue-bg)",labels:["Säkerhetskopia","Automatiska kopior"]}
+    ];
+    const all=R.Children.toArray(sheet.props.children);
+    const fields=all.flatMap(el=>el.type===R.Fragment?R.Children.toArray(el.props.children):[el]);
+    const fieldRows=fields.filter(el=>el.type===byggstenar_jsx_1.FieldRow);
+    const unknown=fieldRows.filter(el=>!groups.some(g=>g.labels.includes(el.props.label)));
+    const group=groups.find(g=>g.id===section);
+    const navigate=id=>{setSection(id);setAvancerat(id==="work"||id==="spec");};
+    const back=()=>{setSection(null);setAvancerat(false);};
+    const menu=h("div",{className:"me-settings-menu"},
+      h("div",{className:"me-settings-intro"},h("span",{className:"me-eyebrow"},"MIN EKONOMI"),h("strong",null,"Gör appen till din."),h("small",null,"Ändringar sparas automatiskt.")),
+      groups.map(g=>h("button",{key:g.id,type:"button",className:"me-settings-item",onClick:()=>navigate(g.id)},
+        h("span",{className:"me-settings-icon",style:{background:g.bg,color:g.color},"aria-hidden":true},g.icon),
+        h("span",{className:"me-settings-label"},h("strong",null,g.title),h("small",null,g.sub)),
+        h("span",{className:"me-settings-chevron","aria-hidden":true},"›"))),
+      h("small",{className:"me-settings-version"},"Version "+version_js_1.BUILD_ID));
+    const selected=group&&h("div",{className:"me-settings-detail",key:section},
+      h("button",{type:"button",className:"me-settings-back",onClick:back},"‹ Alla inställningar"),
+      h("div",{className:"me-settings-intro"},h("span",{className:"me-eyebrow",style:{color:group.color}},group.title),h("strong",null,group.title),h("small",null,group.sub)),
+      section==="backup"&&h("p",{className:"me-settings-notice"},"Lokala kopior skyddar mot vissa fel, men inte mot en förlorad mobil eller rensade webbplatsdata. Exportera en kopia till en annan plats."),
+      fieldRows.filter(el=>group.labels.includes(el.props.label)),
+      section==="salary"&&settings.taxMode!=="flat"&&h("button",{type:"button",className:"me-settings-back","aria-expanded":avancerat,onClick:()=>setAvancerat(v=>!v)},avancerat?"Dölj avancerade skatteinställningar ↑":"Avancerade skatteinställningar ↓"),
+      h("button",{type:"button",style:tema_js_1.primaryBtnStyle,onClick:back},"Tillbaka till inställningar"));
+    return R.cloneElement(sheet,{title:group?group.title:"Inställningar"},group?selected:menu,unknown.length>0&&h("div",null,unknown),showAddLon&&h(AddLonSheet,{onClose:()=>setShowAddLon(false),onSave:addLon,suggest:lonList[lonList.length-1]}));
 }
 // Ny lönerevision: månad, år och belopp. Föreslår april eftersom revisionen
 // normalt sker då.
@@ -6538,6 +6571,23 @@ exports.shiftStyle = shiftStyle;
 // tryck och förklarar var ark kommer ifrån, utan att fördröja något.
 exports.GLOBAL_CSS = `
 
+
+/* Settings 3.0 */
+.me-settings-menu,.me-settings-detail{display:grid;gap:10px;}
+.me-settings-intro{display:grid;gap:5px;margin:2px 0 10px;padding:16px;border:1px solid var(--me-line);background:var(--me-surface);border-radius:20px;}
+.me-settings-intro>strong{font-size:23px;letter-spacing:-.7px;font-weight:650;}
+.me-settings-intro>small,.me-settings-label>small{font-size:12px;line-height:1.45;color:var(--me-muted);}
+.me-settings-item{display:flex;align-items:center;text-align:left;width:100%;gap:12px;padding:13px;border:1px solid var(--me-line);border-radius:18px;background:var(--me-surface);color:inherit;cursor:pointer;}
+.me-settings-icon{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;font-size:23px;}
+.me-settings-label{min-width:0;flex:1;display:grid;gap:4px;}
+.me-settings-label>strong{font-size:14px;}
+.me-settings-chevron{font-size:23px;color:var(--me-muted);}
+.me-settings-version{text-align:center;color:var(--me-muted);font-size:11px;padding:12px;}
+.me-settings-back{color:var(--me-blue);border:0;background:none;text-align:left;font-size:13px;font-weight:700;cursor:pointer;padding:9px 3px;}
+.me-settings-notice{margin:0;padding:13px;background:var(--me-gold-soft);color:var(--me-muted);font-size:12px;line-height:1.5;border-radius:13px;}
+.me-settings-detail{animation:me-rise 200ms ease-out;}
+@media(prefers-reduced-motion:reduce){.me-settings-detail{animation:none}}
+
 /* Design 3.1: responsive dashboard and semantic tab accents */
 :root[data-me-theme=dark]{--me-green:#a4d5b0;--me-blue:#9abcf4;--me-save-bg:#1c2a22;--me-save-line:#33483a;--me-violet-bg:#2a2339;--me-blue-bg:#202b3c;}
 :root[data-me-theme=light]{--me-green:#286d4d;--me-blue:#245ca8;--me-save-bg:#e9f4eb;--me-save-line:#c7dfce;--me-violet-bg:#eee7fa;--me-blue-bg:#e4edfa;}
@@ -7122,7 +7172,7 @@ function SkuldSheet({ item, monthKey, monthLabel, onClose, onSave, onRemove }) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BUILD_ID = void 0;
-exports.BUILD_ID = "design-3.1.1";
+exports.BUILD_ID = "design-3.2";
 
 }};const cache={};function load(id){if(id==='react')return vv.default;if(id==='react-dom/client')return yv;if(id==='lucide-react')return load('icons.jsx');if(cache[id])return cache[id].exports;if(!modules[id])throw Error('Module not found '+id);const m=cache[id]={exports:{}};modules[id](m,m.exports,s=>{if(!s.startsWith('.'))return load(s);const bits=id.split('/');bits.pop();for(const p of s.split('/')){if(p==='..')bits.pop();else if(p!=='.')bits.push(p);}return load(bits.join('/'));});return m.exports;}
 load('entry.jsx');})();
