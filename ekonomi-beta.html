@@ -492,11 +492,11 @@ function MinEkonomi() {
             react_1.default.createElement("div", { style: { position: "absolute", top: 28, right: 16, zIndex: 5 } },
                 react_1.default.createElement(byggstenar_jsx_1.IconBtn, { icon: lucide_react_1.Settings, onClick: () => {setSettingsStart(null);setShowSettings(true);}, label: "Inst\u00E4llningar" })),
             react_1.default.createElement("div", { key: tab, className: "me-view" },
-                tab === "overview" && (react_1.default.createElement(oversikt_jsx_1.OverviewTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView, monthCalc: monthCalc, familyTotal: familyTotal, privateTotal: privateTotal, driveBadge:react_1.default.createElement(installningar_jsx_1.DriveStatusBadge,{onOpen:()=>{setSettingsStart("drive");setShowSettings(true);}}) })),
+                tab === "overview" && (react_1.default.createElement(oversikt_jsx_1.OverviewTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView, monthCalc: monthCalc, familyTotal: familyTotal, privateTotal: privateTotal, aterstall:ersattData, driveBadge:react_1.default.createElement(installningar_jsx_1.DriveStatusBadge,{onOpen:()=>{setSettingsStart("drive");setShowSettings(true);}}) })),
                 tab === "schedule" && (react_1.default.createElement(schema_jsx_1.ScheduleTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView, monthCalc: monthCalc })),
                 tab === "family" && react_1.default.createElement(familj_jsx_1.FamilyTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView }),
                 tab === "private" && react_1.default.createElement(privat_jsx_1.PrivateTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView })),
-            nyVersion && react_1.default.createElement(byggstenar_jsx_1.AngraRad, { text: "En ny version finns", knapp: "Ladda om", onAngra: () => window.location.reload() }),
+            nyVersion && react_1.default.createElement(byggstenar_jsx_1.AngraRad, { text: "En ny version finns", knapp: "Ladda om", onAngra: async () => { const saved = await sparaNu(); if(saved!==false&&!saveError)window.location.reload(); } }),
             saveError && react_1.default.createElement("div",{role:"alert",style:{position:"fixed",bottom:"calc(94px + env(safe-area-inset-bottom))",left:14,right:14,maxWidth:530,margin:"0 auto",zIndex:45,background:tema_js_1.C.card,border:"1px solid "+tema_js_1.C.red,borderRadius:16,padding:14,boxShadow:"0 6px 24px rgba(0,0,0,.2)"}},
                 react_1.default.createElement("strong",{style:{color:tema_js_1.C.red,fontSize:14}},"Ändringarna är inte sparade"),
                 react_1.default.createElement("p",{style:{fontSize:12,lineHeight:1.5,margin:"6px 0 10px"}},"Stäng inte eller ladda om appen innan sparningen har lyckats. Prova igen eller skapa en kopia via inställningarna."),
@@ -2393,7 +2393,7 @@ function KategoriDel({ state, mKey }) {
             react_1.default.createElement("div", { style: { fontSize: 11, color: tema_js_1.C.faint, marginTop: 8, lineHeight: 1.4 } }, "\u00C5terkommande utgifter per m\u00E5nad, med kvartals- och \u00E5rsr\u00E4kningar utslagna. Familjens utgifter r\u00E4knas med hela beloppet. Kategorin f\u00F6ljer ikonen, som du byter genom att trycka p\u00E5 den i listan."))));
 }
 // Ny telefon eller tom app: erbjud att läsa in säkerhetskopian direkt.
-function NyEnhet({ state, setState }) {
+function NyEnhet({ state, aterstall }) {
     const filRef = react_1.default.useRef(null);
     const [fel, setFel] = (0, react_1.useState)(null);
     const tom = !state.familyExpenses.length && !state.privateExpenses.length && !state.overtimeEntries.length &&
@@ -2406,9 +2406,13 @@ function NyEnhet({ state, setState }) {
         if (!fil)
             return;
         const reader = new FileReader();
-        reader.onload = () => {
+        reader.onerror = () => setFel("Kunde inte läsa filen.");
+        reader.onload = async () => {
             try {
-                setState((0, lagring_js_1.tolkaSakerhetskopia)(String(reader.result)));
+                const text=String(reader.result);
+                const kopia=(0, lagring_js_1.tolkaSakerhetskopia)(text);
+                if(!window.confirm("Återställ hela appen från filen? Nuvarande uppgifter sparas i en separat lokal kopia först."))return;
+                await aterstall(JSON.stringify(kopia));
             }
             catch (err) {
                 setFel(err.message);
@@ -2745,7 +2749,7 @@ function BudgetInsights({data}){
   h("p",{className:"me-budget-note"},"Bygger på registrerade utgifter och löneberäkningar, inte banktransaktioner. Ändringar från 100 kr visas. Jämförelser kan påverkas av när räkningar förfaller och vilka uppgifter som registrerats."));
 }
 
-function OverviewTab({ state, setState, viewY, viewM, setView, monthCalc, familyTotal, privateTotal,driveBadge }) {
+function OverviewTab({ state, setState, viewY, viewM, setView, monthCalc, familyTotal, privateTotal,driveBadge,aterstall }) {
     const bred = (0, byggstenar_jsx_1.useBred)();
     const [nyhet, setNyhet] = (0, react_1.useState)(null);
     const [budgetOpen,setBudgetOpen]=(0,react_1.useState)(false);
@@ -2880,7 +2884,7 @@ function OverviewTab({ state, setState, viewY, viewM, setView, monthCalc, family
         expenseOverview);
     return (react_1.default.createElement("div", null,
         react_1.default.createElement(byggstenar_jsx_1.BigTitle, { sub: manadsMening }, "\u00D6versikt"),
-        react_1.default.createElement(NyEnhet, { state: state, setState: setState }),
+        react_1.default.createElement(NyEnhet, { state: state, aterstall: aterstall }),
         react_1.default.createElement(BackupNotice, { state: state, setState: setState }),
         react_1.default.createElement(byggstenar_jsx_1.Spalter, { bred: bred, vanster: react_1.default.createElement(react_1.default.Fragment, null,
                 react_1.default.createElement(WalletCard, { year: viewY, month: viewM, onNav: (d) => {
@@ -7944,7 +7948,7 @@ function SkuldSheet({ item, monthKey, monthLabel, onClose, onSave, onRemove }) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BUILD_ID = void 0;
-exports.BUILD_ID = "design-3.9.5-visual-polish";
+exports.BUILD_ID = "4.0-rc1-data-safety";
 
 }};const cache={};function load(id){if(id==='react')return vv.default;if(id==='react-dom/client')return yv;if(id==='lucide-react')return load('icons.jsx');if(cache[id])return cache[id].exports;if(!modules[id])throw Error('Module not found '+id);const m=cache[id]={exports:{}};modules[id](m,m.exports,s=>{if(!s.startsWith('.'))return load(s);const bits=id.split('/');bits.pop();for(const p of s.split('/')){if(p==='..')bits.pop();else if(p!=='.')bits.push(p);}return load(bits.join('/'));});return m.exports;}
 load('entry.jsx');})();
