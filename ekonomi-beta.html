@@ -225,6 +225,8 @@ function useAppState() {
     const senaste = (0, react_1.useRef)(null); // tillståndet som ska sparas härnäst
     const vantar = (0, react_1.useRef)(false); // en ändring väntar på att sparas
     const sparrad = (0, react_1.useRef)(true); // inget sparas förrän datan lästs in utan fel
+    const sparId = (0, react_1.useRef)(0);
+    const paGaende = (0, react_1.useRef)(Promise.resolve());
     (0, react_1.useEffect)(() => {
         // Be webbläsaren behålla datan. Utan detta får lagringen lägst prioritet och
         // kan rensas automatiskt när telefonen behöver utrymme.
@@ -244,7 +246,7 @@ function useAppState() {
                 setLoading(false);
                 return;
             }
-            if (!text) {
+            if (text === null) {
                 sparrad.current = false;
                 setState(tillstand_js_1.DEFAULT_STATE);
                 setLoading(false);
@@ -276,11 +278,23 @@ function useAppState() {
             saveTimer.current = null;
         }
         if (!vantar.current || sparrad.current || !senaste.current)
-            return;
+            return paGaende.current;
         vantar.current = false;
-        const text = JSON.stringify(senaste.current);
-        (0, lagring_js_1.skrivSparadText)(text).then((res) => { setSaveError(!res); if (res)
-            (0, lagring_js_1.sparaDagskopia)(text); }, () => setSaveError(true));
+        const id=++sparId.current, snapshot=senaste.current;
+        let text;
+        try{text=JSON.stringify(snapshot);}catch(e){vantar.current=true;setSaveError(true);return Promise.resolve(false);}
+        const failure=()=>{
+            if(id===sparId.current&&!sparrad.current){vantar.current=true;setSaveError(true);}
+            return false;
+        };
+        const job=(0,lagring_js_1.skrivSparadText)(text).then(res=>{
+            if(!res)return failure();
+            if(id===sparId.current&&!sparrad.current)setSaveError(false);
+            (0,lagring_js_1.sparaDagskopia)(text);
+            return true;
+        },failure);
+        paGaende.current=job;
+        return job;
     }, []);
     (0, react_1.useEffect)(() => {
         if (!state || loading || sparrad.current)
@@ -296,7 +310,7 @@ function useAppState() {
     }, [state, loading, sparaNu]);
     (0, react_1.useEffect)(() => {
         const vidGomning = () => {
-            if (document.visibilityState === "hidden")
+            if (document.visibilityState === "hidden" || (document.visibilityState==="visible"&&vantar.current))
                 sparaNu();
         };
         document.addEventListener("visibilitychange", vidGomning);
@@ -310,22 +324,28 @@ function useAppState() {
     // Sparningen spärras först, så att varken fördröjningen eller sparningen när
     // sidan göms skriver det gamla tillståndet över det som lagts tillbaka.
     const ersattData = (0, react_1.useCallback)(async (text) => {
+        if(sparrad.current)throw Error("En återställning pågår eller lagringen är spärrad.");
+        // Validera innan en enda sparad uppgift ändras.
+        (0,lagring_js_1.tolkaSakerhetskopia)(text);
         sparrad.current = true;
-        if (saveTimer.current)
-            clearTimeout(saveTimer.current);
+        if (saveTimer.current){clearTimeout(saveTimer.current);saveTimer.current=null;}
         try {
+            await paGaende.current;
             const gamla = senaste.current ? JSON.stringify(senaste.current) : await (0, lagring_js_1.lasSparadText)();
-            if (gamla)
+            if (gamla!==null)
                 await (0, lagring_js_1.sparaForeAterstall)(gamla);
-            await (0, lagring_js_1.skrivSparadText)(text);
+            const res=await (0, lagring_js_1.skrivSparadText)(text);
+            if(!res)throw Error("Lagringen bekräftade inte återställningen.");
+            vantar.current=false;
             window.location.reload();
         }
         catch (e) {
             sparrad.current = false;
+            if(senaste.current){vantar.current=true;setSaveError(true);}
             throw e;
         }
     }, []);
-    return [state, setState, loading, saveError, lasFel, ersattData];
+    return [state, setState, loading, saveError, lasFel, ersattData, sparaNu];
 }
 // Fångar fel under ritningen. Utan den blir hela skärmen vit och knappen för
 // säkerhetskopia går inte att nå.
@@ -349,7 +369,7 @@ function App() {
         react_1.default.createElement(MinEkonomi, null)));
 }
 function MinEkonomi() {
-    const [state, setState, loading, saveError, lasFel, ersattData] = useAppState();
+    const [state, setState, loading, saveError, lasFel, ersattData, sparaNu] = useAppState();
     // Startfilen säger till när en nyare version hämtats medan appen var öppen.
     const [nyVersion, setNyVersion] = (0, react_1.useState)(false);
     (0, react_1.useEffect)(() => {
@@ -466,7 +486,10 @@ function MinEkonomi() {
                 tab === "family" && react_1.default.createElement(familj_jsx_1.FamilyTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView }),
                 tab === "private" && react_1.default.createElement(privat_jsx_1.PrivateTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView })),
             nyVersion && react_1.default.createElement(byggstenar_jsx_1.AngraRad, { text: "En ny version finns", knapp: "Ladda om", onAngra: () => window.location.reload() }),
-            saveError && (react_1.default.createElement("div", { style: { marginTop: 14, fontSize: 12, color: tema_js_1.C.red, textAlign: "center" } }, "Kunde inte spara \u00E4ndringen. Kontrollera anslutningen."))),
+            saveError && react_1.default.createElement("div",{role:"alert",style:{position:"fixed",bottom:"calc(94px + env(safe-area-inset-bottom))",left:14,right:14,maxWidth:530,margin:"0 auto",zIndex:45,background:tema_js_1.C.card,border:"1px solid "+tema_js_1.C.red,borderRadius:16,padding:14,boxShadow:"0 6px 24px rgba(0,0,0,.2)"}},
+                react_1.default.createElement("strong",{style:{color:tema_js_1.C.red,fontSize:14}},"Ändringarna är inte sparade"),
+                react_1.default.createElement("p",{style:{fontSize:12,lineHeight:1.5,margin:"6px 0 10px"}},"Stäng inte eller ladda om appen innan sparningen har lyckats. Prova igen eller skapa en kopia via inställningarna."),
+                react_1.default.createElement("button",{type:"button",style:tema_js_1.primaryBtnStyle,onClick:sparaNu},"Försök spara igen"))),
         react_1.default.createElement("div", { className: "me-flikrad", role:"navigation", "aria-label":"Huvudmeny", style: {
                 position: "fixed",
                 bottom: 0,
@@ -7601,7 +7624,7 @@ function SkuldSheet({ item, monthKey, monthLabel, onClose, onSave, onRemove }) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BUILD_ID = void 0;
-exports.BUILD_ID = "design-3.7-backup-verification";
+exports.BUILD_ID = "design-3.8-save-reliability";
 
 }};const cache={};function load(id){if(id==='react')return vv.default;if(id==='react-dom/client')return yv;if(id==='lucide-react')return load('icons.jsx');if(cache[id])return cache[id].exports;if(!modules[id])throw Error('Module not found '+id);const m=cache[id]={exports:{}};modules[id](m,m.exports,s=>{if(!s.startsWith('.'))return load(s);const bits=id.split('/');bits.pop();for(const p of s.split('/')){if(p==='..')bits.pop();else if(p!=='.')bits.push(p);}return load(bits.join('/'));});return m.exports;}
 load('entry.jsx');})();
