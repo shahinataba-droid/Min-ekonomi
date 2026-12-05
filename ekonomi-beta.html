@@ -3731,8 +3731,24 @@ function tolkaSakerhetskopia(text) {
     catch (e) {
         throw new Error("Kunde inte läsa innehållet — det ser inte ut som en säkerhetskopia.");
     }
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !parsed.settings || typeof parsed.settings !== "object") {
-        throw new Error("Filen saknar inställningar och verkar inte vara en säkerhetskopia.");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !parsed.settings || typeof parsed.settings !== "object" || Array.isArray(parsed.settings)) {
+        throw new Error("Filen saknar giltiga inställningar och verkar inte vara en säkerhetskopia.");
+    }
+    // Reject malformed known histories rather than silently accepting a copy
+    // that may fail when rendered. Missing fields are allowed for older copies.
+    const kontrolleraHistorik = (value, label) => {
+        if (value === undefined || value === null) return;
+        if (!Array.isArray(value) || value.some(p => !p || typeof p !== "object" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(p.from) || typeof p.amount !== "number" || !Number.isFinite(p.amount)))
+            throw new Error("Säkerhetskopian innehåller ogiltig historik: " + label + ".");
+    };
+    kontrolleraHistorik(parsed.settings.lonHistory, "lön");
+    kontrolleraHistorik(parsed.lindaHistory, "familjens delning");
+    for (const key of ["familyExpenses", "privateExpenses"]) {
+        if (parsed[key] === undefined || parsed[key] === null) continue;
+        if (!Array.isArray(parsed[key])) throw new Error("Säkerhetskopian innehåller en ogiltig utgiftslista.");
+        for (const row of parsed[key]) {
+            if (row && typeof row === "object") kontrolleraHistorik(row.amountHistory, "utgifter");
+        }
     }
     return tolkaData(parsed);
 }
@@ -7868,7 +7884,7 @@ function SkuldSheet({ item, monthKey, monthLabel, onClose, onSave, onRemove }) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BUILD_ID = void 0;
-exports.BUILD_ID = "design-3.9.2-drive-resume";
+exports.BUILD_ID = "design-3.9.3-backup-validation";
 
 }};const cache={};function load(id){if(id==='react')return vv.default;if(id==='react-dom/client')return yv;if(id==='lucide-react')return load('icons.jsx');if(cache[id])return cache[id].exports;if(!modules[id])throw Error('Module not found '+id);const m=cache[id]={exports:{}};modules[id](m,m.exports,s=>{if(!s.startsWith('.'))return load(s);const bits=id.split('/');bits.pop();for(const p of s.split('/')){if(p==='..')bits.pop();else if(p!=='.')bits.push(p);}return load(bits.join('/'));});return m.exports;}
 load('entry.jsx');})();
