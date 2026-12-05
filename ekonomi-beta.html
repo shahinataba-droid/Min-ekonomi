@@ -878,6 +878,17 @@ function SettingsSheet({ state, setState, onClose, aterstall }) {
     const [showAddLon, setShowAddLon] = (0, react_1.useState)(false);
     const [avancerat, setAvancerat] = (0, react_1.useState)(false);
     const [section,setSection]= (0,react_1.useState)(null);
+    const [historik,setHistorik]=(0,react_1.useState)(null);
+    const [historikFel,setHistorikFel]=(0,react_1.useState)("");
+    const [historikBusy,setHistorikBusy]=(0,react_1.useState)(false);
+    const refreshHistorik=()=>{setHistorikFel("");return lagring_js_1.listaHistorik().then(setHistorik,()=>setHistorikFel("Historiken kunde inte läsas."));};
+    (0,react_1.useEffect)(()=>{if(section==="history")refreshHistorik();},[section]);
+    async function restoreHistorik(item){
+        if(historikBusy||!window.confirm("Återställa hela appen till läget före ändringen "+new Date(item.at).toLocaleString("sv-SE")+"? Nuvarande uppgifter sparas i kopian före återställning."))return;
+        setHistorikBusy(true);setHistorikFel("");
+        try{await aterstall(await lagring_js_1.lasHistorik(item.id));}
+        catch(e){setHistorikFel("Återställningen avbröts: "+(e?.message||"okänt fel"));setHistorikBusy(false);}
+    }
     const [facitText, setFacitText] = (0, react_1.useState)("");
     const [facitMsg, setFacitMsg] = (0, react_1.useState)(null);
     const lonFacit = state.lonFacit || {};
@@ -1315,7 +1326,8 @@ function SettingsSheet({ state, setState, onClose, aterstall }) {
       {id:"family",icon:"♡",title:"Familjeekonomi",sub:"Lindas betalningsintervall",color:"var(--me-green)",bg:"var(--me-save-bg)",labels:["Lindas intervall — min (kr)","Lindas intervall — max (kr)"]},
       {id:"savings",icon:"↗",title:"Sparande",sub:"Startsaldo och sparmål",color:"var(--me-green)",bg:"var(--me-save-bg)",labels:["Startsaldo (kr)","Startsaldot gäller från","Sparmål (kr)"]},
       {id:"appearance",icon:"◐",title:"Utseende",sub:"Ljust, mörkt eller automatiskt",color:"var(--me-blue)",bg:"var(--me-blue-bg)",labels:["Utseende"]},
-      {id:"backup",icon:"⇩",title:"Data och säkerhetskopior",sub:"Export, import och lokala kopior",color:"var(--me-blue)",bg:"var(--me-blue-bg)",labels:["Säkerhetskopia","Automatiska kopior"]}
+      {id:"backup",icon:"⇩",title:"Data och säkerhetskopior",sub:"Export, import och lokala kopior",color:"var(--me-blue)",bg:"var(--me-blue-bg)",labels:["Säkerhetskopia","Automatiska kopior"]},
+      {id:"history",icon:"↶",title:"Ändringshistorik",sub:"Se och återställ tidigare sparade versioner",color:"var(--me-violet)",bg:"var(--me-violet-bg)",labels:[]}
     ];
     const all=R.Children.toArray(sheet.props.children);
     const fields=all.flatMap(el=>el.type===R.Fragment?R.Children.toArray(el.props.children):[el]);
@@ -1336,6 +1348,15 @@ function SettingsSheet({ state, setState, onClose, aterstall }) {
       h("div",{className:"me-settings-intro"},h("span",{className:"me-eyebrow",style:{color:group.color}},group.title),h("strong",null,group.title),h("small",null,group.sub)),
       section==="backup"&&h("p",{className:"me-settings-notice"},"Lokala kopior skyddar mot vissa fel, men inte mot en förlorad mobil eller rensade webbplatsdata. Exportera en kopia till en annan plats."),
       fieldRows.filter(el=>group.labels.includes(el.props.label)),
+      section==="history"&&h("div",{style:{display:"grid",gap:10}},
+        h("p",{className:"me-settings-notice"},"Upp till 20 tidigare sparade lägen, beroende på storlek och lagringsutrymme. Historiken börjar med nya ändringar. Ändringar som sparas samtidigt grupperas. Allt lagras lokalt i den här webbläsaren."),
+        h("button",{type:"button",style:tema_js_1.secondaryBtnStyle,disabled:historikBusy,onClick:refreshHistorik},"Uppdatera historiken"),
+        historik===null?h("small",null,"Läser historik…"):historik.length===0?h("p",{style:{color:tema_js_1.C.sub,fontSize:13}},"Inga tidigare sparade ändringar ännu."):historik.map(item=>h(byggstenar_jsx_1.Card,{key:item.id},
+            h("div",{style:{fontSize:12,color:tema_js_1.C.sub,marginBottom:6}},new Date(item.at).toLocaleString("sv-SE",{dateStyle:"medium",timeStyle:"short"})),
+            h("strong",{style:{fontSize:14}},item.groups.join(" · ")),
+            h("p",{style:{fontSize:12,color:tema_js_1.C.sub,margin:"6px 0 10px"}},"Kopia från precis före ändringen. Återställer hela appen."),
+            h("button",{type:"button",disabled:historikBusy,style:tema_js_1.secondaryBtnStyle,onClick:()=>restoreHistorik(item)},"Återställ tidigare läge"))),
+        historikFel&&h("p",{role:"alert",style:{color:tema_js_1.C.red,fontSize:13}},historikFel)),
       section==="salary"&&settings.taxMode!=="flat"&&h("button",{type:"button",className:"me-settings-back","aria-expanded":avancerat,onClick:()=>setAvancerat(v=>!v)},avancerat?"Dölj avancerade skatteinställningar ↑":"Avancerade skatteinställningar ↓"),
       h("button",{type:"button",style:tema_js_1.primaryBtnStyle,onClick:back},"Tillbaka till inställningar"));
     return R.cloneElement(sheet,{title:group?group.title:"Inställningar"},group?selected:menu,unknown.length>0&&h("div",null,unknown),showAddLon&&h(AddLonSheet,{onClose:()=>setShowAddLon(false),onSave:addLon,suggest:lonList[lonList.length-1]}));
@@ -3059,6 +3080,8 @@ exports.kopiaDatumText = kopiaDatumText;
 exports.laddaNerText = laddaNerText;
 exports.sparaForeAterstall = sparaForeAterstall;
 exports.lasForeAterstall = lasForeAterstall;
+exports.listaHistorik = listaHistorik;
+exports.lasHistorik = lasHistorik;
 const hjalpare_js_1 = require("./motor/hjalpare.js");
 const lonebas_js_1 = require("./motor/lonebas.js");
 const utgifter_js_1 = require("./motor/utgifter.js");
@@ -3154,11 +3177,19 @@ async function lasSparadText() {
 }
 // Skriver datan. Om lagringen är full får kopiorna ge plats åt det
 // viktigaste, den aktuella datan.
-async function skrivSparadText(text) {
+async function skrivSparadTextDirekt(text) {
     try {
         return await window.storage.set(exports.LAGRING_NYCKEL, text, false);
     }
     catch (e) {
+        // Historiken är sekundär: frigör dess utrymme före dagliga kopior.
+        try {
+            const historik = await lasHistorikLista();
+            if (historik.length) {
+                await window.storage.delete(HISTORIK_NYCKEL, false);
+                try { return await window.storage.set(exports.LAGRING_NYCKEL, text, false); } catch {}
+            }
+        } catch {}
         const kopior = await listaKopior().catch(() => []);
         if (!kopior.length)
             throw e;
@@ -3172,6 +3203,65 @@ async function skrivSparadText(text) {
         throw e;
     }
 }
+
+const HISTORIK_NYCKEL="min-ekonomi-andringshistorik-v1";
+const HISTORIK_MAX=20, HISTORIK_CHARS=350000;
+let sparKo=Promise.resolve();
+const historikGrupper=[
+ ["Lön och lönespecifikationer",["lonFacit","lonAvstamningar"]],
+ ["Schema och övertid",["overrides","overtimeEntries"]],
+ ["Familjeekonomi",["familyExpenses","lindaOverrides","lindaHistory"]],
+ ["Privata utgifter",["privateExpenses"]],
+ ["Sparande och budget",["balanceCheckpoints","spendingByMonth"]],
+ ["Extra inkomster",["extraIncomes"]],["Inställningar",["settings"]]
+];
+function historikAndringar(a,b) {
+ const groups=historikGrupper.filter(([,keys])=>keys.some(k=>JSON.stringify(a[k])!==JSON.stringify(b[k]))).map(([label])=>label);
+ return groups;
+}
+async function lasHistorikLista(){
+ try{
+  const result=await window.storage.get(HISTORIK_NYCKEL,false);
+  const items=JSON.parse(result.value);
+  if(!Array.isArray(items))return [];
+  return items.filter(x=>x&&typeof x.id==="string"&&typeof x.at==="string"&&Array.isArray(x.groups)&&typeof x.text==="string").slice(0,HISTORIK_MAX);
+ }catch{return [];}
+}
+async function listaHistorik(){return (await lasHistorikLista()).map(({id,at,groups})=>({id,at,groups}));}
+async function lasHistorik(id){
+ const item=(await lasHistorikLista()).find(x=>x.id===id);
+ if(!item)throw Error("Versionen finns inte längre.");
+ tolkaSakerhetskopia(item.text);
+ return item.text;
+}
+async function skrivHistorik(fore,efter){
+ if(!fore||fore===efter)return;
+ try{
+  // Samma migrering som appen använder; enbart backup-tid skapar ingen post.
+  const a=tolkaSakerhetskopia(fore),b=tolkaSakerhetskopia(efter);
+  const groups=historikAndringar(a,b);
+  if(!groups.length)return;
+  const items=await lasHistorikLista();
+  const at=new Date().toISOString();
+  const id=at+"-"+Math.random().toString(36).slice(2);
+  const next=[{id,at,groups,text:fore},...items].slice(0,HISTORIK_MAX);
+  // Begränsa utrymmet så att aktuell data och dagliga kopior prioriteras.
+  while(next.length&&JSON.stringify(next).length>HISTORIK_CHARS)next.pop();
+  if(next.length&&next[0].id===id)await window.storage.set(HISTORIK_NYCKEL,JSON.stringify(next),false);
+ }catch{/* historik får aldrig hindra sparning */}
+}
+function skrivSparadText(text){
+ const task=sparKo.then(async()=>{
+  let fore=null;
+  try{fore=await lasSparadText();}catch{}
+  const res=await skrivSparadTextDirekt(text);
+  if(res)await skrivHistorik(fore,text);
+  return res;
+ });
+ sparKo=task.catch(()=>{});
+ return task;
+}
+
 // Datum i telefonens tidszon, som "2026-10-25".
 function datumNyckel(d) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -7172,7 +7262,7 @@ function SkuldSheet({ item, monthKey, monthLabel, onClose, onSave, onRemove }) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BUILD_ID = void 0;
-exports.BUILD_ID = "design-3.2";
+exports.BUILD_ID = "design-3.3-history";
 
 }};const cache={};function load(id){if(id==='react')return vv.default;if(id==='react-dom/client')return yv;if(id==='lucide-react')return load('icons.jsx');if(cache[id])return cache[id].exports;if(!modules[id])throw Error('Module not found '+id);const m=cache[id]={exports:{}};modules[id](m,m.exports,s=>{if(!s.startsWith('.'))return load(s);const bits=id.split('/');bits.pop();for(const p of s.split('/')){if(p==='..')bits.pop();else if(p!=='.')bits.push(p);}return load(bits.join('/'));});return m.exports;}
 load('entry.jsx');})();
