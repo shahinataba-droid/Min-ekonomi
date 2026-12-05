@@ -198,9 +198,11 @@ jobs:
               await cp.getByRole('button',{name:'Glöm betrodd enhet',exact:true}).waitFor();
               assert.equal(copies.length,1);
               await cp.reload();
-              await cp.getByRole('button',{name:'Inställningar',exact:true}).click();
-              await cp.getByRole('button',{name:/Google Drive/}).click();
-              await cp.getByRole('button',{name:'Anslut Google Drive',exact:true}).click();
+              await cp.getByRole('button',{name:/Återanslut molnbackup/}).click();
+              await cp.getByRole('button',{name:/Molnbackup aktiv/}).waitFor();
+              assert.equal(copies.length,1);
+              console.log('PASS one-tap trusted-device reconnect from overview');
+              await cp.getByRole('button',{name:/Molnbackup aktiv/}).click();
               await cp.getByText('Automatisk backup återaktiverad. Senaste kopian matchar den lokala ekonomin.',{exact:true}).waitFor();
               assert.equal(copies.length,1);
               assert.equal(await cp.evaluate(()=>Object.values(localStorage).some(x=>x.includes('synthetic-cloud-password')||x.includes('fake-test-token'))),false);
