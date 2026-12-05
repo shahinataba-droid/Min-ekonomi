@@ -455,7 +455,7 @@ function MinEkonomi() {
         { id: "family", label: "Familj", icon: lucide_react_1.Users },
         { id: "private", label: "Privat", icon: lucide_react_1.Wallet },
     ];
-    return (react_1.default.createElement("div", { className:"me-app", style: { fontFamily: tema_js_1.FONT, background: tema_js_1.C.bg, minHeight: "100vh", color: tema_js_1.C.text } },
+    return (react_1.default.createElement("div", { className:"me-app", "data-me-tab":tab, style: { fontFamily: tema_js_1.FONT, background: tema_js_1.C.bg, minHeight: "100vh", color: tema_js_1.C.text } },
         react_1.default.createElement(byggstenar_jsx_1.GlobalStyle, null),
         react_1.default.createElement("div", { style: { maxWidth: bred ? 1040 : 480, margin: "0 auto", padding: bred ? "0 26px 116px" : "0 16px 116px", position: "relative" } },
             react_1.default.createElement("div", { style: { position: "absolute", top: 28, right: 16, zIndex: 5 } },
@@ -482,7 +482,7 @@ function MinEkonomi() {
             react_1.default.createElement("div", { style: { maxWidth: bred ? 560 : 480, margin: "0 auto", display: "flex", justifyContent: "space-around" } }, TABS.map((t) => {
                 const Icon = t.icon;
                 const active = tab === t.id;
-                return (react_1.default.createElement("button", { key: t.id, className:"me-nav-item", "aria-current":active?"page":undefined, onClick: () => setTab(t.id), style: {
+                return (react_1.default.createElement("button", { key: t.id, className:"me-nav-item", "data-me-nav":t.id, "aria-current":active?"page":undefined, onClick: () => setTab(t.id), style: {
                         border: "none",
                         background: "none",
                         display: "flex",
@@ -699,6 +699,7 @@ function FamilyShareCard({ items, monthKey, monthLabel, lindaValue }) {
                 marginTop: 6,
                 fontVariantNumeric: "tabular-nums",
             } }, (0, hjalpare_js_1.fmt)(total)),
+        total>0&&lindaValue>=0&&jag>=0&&Math.abs(lindaValue+jag-total)<0.01&&react_1.default.createElement("div",{className:"me-family-split"},react_1.default.createElement("div",{className:"me-dash-kicker"},"Fördelning av utgifter"),react_1.default.createElement("div",{className:"me-split-bar",role:"img","aria-label":"Linda "+Math.round(lindaValue/total*100)+" procent, jag "+Math.round(jag/total*100)+" procent"},[lindaValue,jag].map((v,i)=>v>0&&react_1.default.createElement("span",{key:i,style:{flex:v,background:i===0?"var(--me-green)":"var(--me-gold)"}}))),react_1.default.createElement("div",{className:"me-cost-legend"},[["Linda",lindaValue,"var(--me-green)"],["Jag",jag,"var(--me-gold)"]].map(([label,v,col])=>react_1.default.createElement("div",{key:label},react_1.default.createElement("span",null,react_1.default.createElement("i",{style:{background:col}}),label),react_1.default.createElement("strong",null,Math.round(v/total*100)+" %"))))),
         react_1.default.createElement("div", { style: { marginTop: tema_js_1.S.lg, borderTop: `1px solid ${tema_js_1.C.divider}` } },
             active.map((it) => (react_1.default.createElement("div", { key: it.id, style: {
                     display: "flex",
@@ -2112,6 +2113,7 @@ function SemesterCard({ state }) {
 function OverviewTab({ state, setState, viewY, viewM, setView, monthCalc, familyTotal, privateTotal }) {
     const bred = (0, byggstenar_jsx_1.useBred)();
     const [nyhet, setNyhet] = (0, react_1.useState)(null);
+    const [budgetOpen,setBudgetOpen]=(0,react_1.useState)(false);
     const manadsMening = (0, react_1.useMemo)(() => (0, prognos_js_1.monthSentence)((0, prognos_js_1.monthDayValues)(state, viewY, viewM, (0, lonebas_js_1.fastLonForMonth)(state.settings, viewY, viewM)), viewY, viewM), [state, viewY, viewM]);
     const { settings } = state;
     const { bruttolon, netto, obKr, overtidKr, facit } = monthCalc;
@@ -2188,33 +2190,11 @@ function OverviewTab({ state, setState, viewY, viewM, setView, monthCalc, family
                     : `${(0, hjalpare_js_1.fmt)(takt.saknas)} kvar till sparmålet.`)),
             react_1.default.createElement("div", { style: { marginTop: 12 } },
                 react_1.default.createElement(sparkurva_jsx_1.Sparkurva, { rader: forecast, mal: Number(settings.sparmal) || 0, nu: nuIdx, avstamda: avstamda })))));
-    return (react_1.default.createElement("div", null,
-        react_1.default.createElement(byggstenar_jsx_1.BigTitle, { sub: manadsMening }, "\u00D6versikt"),
-        react_1.default.createElement(NyEnhet, { state: state, setState: setState }),
-        react_1.default.createElement(BackupNotice, { state: state, setState: setState }),
-        react_1.default.createElement(byggstenar_jsx_1.Spalter, { bred: bred, vanster: react_1.default.createElement(react_1.default.Fragment, null,
-                react_1.default.createElement(WalletCard, { year: viewY, month: viewM, onNav: (d) => {
-                        let m = viewM + d, y = viewY;
-                        if (m < 0) {
-                            m = 11;
-                            y--;
-                        }
-                        if (m > 11) {
-                            m = 0;
-                            y++;
-                        }
-                        setView(y, m);
-                    }, onToday: () => { const n = new Date(); setView(n.getFullYear(), n.getMonth()); }, bruttolon: bruttolon, netto: netto, ob: obKr, overtid: overtidKr, fastLon: (0, lonebas_js_1.fastLonForMonth)(settings, viewY, viewM), facit: facit, motPrognos: motPrognos, onDetails: () => setNyhet("lon"), rorligLabel: monthCalc.rorligFranManad !== undefined && monthCalc.rorligFranManad !== viewM
-                        ? hjalpare_js_1.MONTHS[monthCalc.rorligFranManad].slice(0, 3).toLowerCase()
-                        : "" }),
-                react_1.default.createElement("div", { className:"me-quick-grid" },
-                    [{id:"lon",icon:"↗",title:"Löneavstämning",sub:"Kontrollera din lön"},{id:"wrapped",icon:"✦",title:"Ekonomi Wrapped",sub:"Ditt år i siffror"}].map(a=>react_1.default.createElement("button",{key:a.id,className:"me-new-action me-quick "+a.id,onClick:()=>setNyhet(a.id)},react_1.default.createElement("span",{className:"me-quick-icon","aria-hidden":true},a.icon),react_1.default.createElement("strong",null,a.title),react_1.default.createElement("small",null,a.sub)))),
-
-                nyhet === "lon" && react_1.default.createElement(nyheter_jsx_1.LoneAvstamningSheet, { key: currentMonthKey, state: state, setState: setState, year: viewY, month: viewM, onClose: () => setNyhet(null) }),
-                nyhet === "wrapped" && react_1.default.createElement(nyheter_jsx_1.WrappedSheet, { state: state, year: viewY, onClose: () => setNyhet(null) }),
-                react_1.default.createElement(HeatCalendar, { state: state, year: viewY, month: viewM, fastLon: (0, lonebas_js_1.fastLonForMonth)(settings, viewY, viewM) }),
-                bred && prognosDel), hoger: react_1.default.createElement(react_1.default.Fragment, null,
-                react_1.default.createElement(SavedNowCard, { state: state, viewingOther: !(viewY === new Date().getFullYear() && viewM === new Date().getMonth()), viewSaldo: forecast[viewM] ? forecast[viewM].saldo : 0, viewLabel: `${hjalpare_js_1.MONTHS[viewM]} ${viewY}`, avstamt: currentCheckpoint },
+    const h=react_1.default.createElement;
+    const goal=Number(settings.sparmal)||0;
+    const saldo=Number(computedThisMonth);
+    const pct=goal>0&&Number.isFinite(saldo)?Math.max(0,Math.min(100,saldo/goal*100)):null;
+    const budgetDetails=h("div",{className:"me-budget-details"},react_1.default.createElement(SavedNowCard, { state: state, viewingOther: !(viewY === new Date().getFullYear() && viewM === new Date().getMonth()), viewSaldo: forecast[viewM] ? forecast[viewM].saldo : 0, viewLabel: `${hjalpare_js_1.MONTHS[viewM]} ${viewY}`, avstamt: currentCheckpoint },
                     react_1.default.createElement("div", { style: { fontSize: 12, color: tema_js_1.C.sub, marginBottom: 8, lineHeight: 1.4 } }, currentCheckpoint !== undefined
                         ? `Prognosen räknar vidare från det här värdet från och med ${hjalpare_js_1.MONTHS[viewM].toLowerCase()}.`
                         : `Beräknat för ${hjalpare_js_1.MONTHS[viewM].toLowerCase()}: ${(0, hjalpare_js_1.fmt)(computedThisMonth ?? 0)}. Skriv vad du faktiskt har, så räknar prognosen vidare därifrån.`),
@@ -2238,20 +2218,58 @@ function OverviewTab({ state, setState, viewY, viewM, setView, monthCalc, family
                                 : spending > 0
                                     ? "Redan avdraget ovan."
                                     : "Nöjen och oplanerat. Dras från det som är kvar.")),
-                        react_1.default.createElement(byggstenar_jsx_1.AmountInput, { value: spending, onChange: setSpending, namn: "N\u00F6jespengar", style: { background: tema_js_1.C.card, width: 104 } }))),
-                react_1.default.createElement(byggstenar_jsx_1.Card, { style: { marginTop: tema_js_1.S.md, padding: 0 } },
-                    react_1.default.createElement("div", { style: { display: "flex" } }, [
-                        ["Familj", jagBetalar],
-                        ["Privat", privateTotal],
-                        ["Utgifter", jagBetalar + privateTotal],
-                    ].map(([label, val], i) => (react_1.default.createElement("div", { key: label, style: {
-                            flex: 1,
-                            padding: `${tema_js_1.S.md}px ${tema_js_1.S.sm}px`,
-                            textAlign: "center",
-                            borderLeft: i ? `1px solid ${tema_js_1.C.hair}` : "none",
-                        } },
-                        react_1.default.createElement("div", { style: { ...tema_js_1.T.label, color: tema_js_1.C.faint, marginBottom: 3 } }, label),
-                        react_1.default.createElement("div", { style: { fontSize: 15, fontWeight: 700, fontVariantNumeric: "tabular-nums", letterSpacing: -0.2 } }, (0, hjalpare_js_1.fmt)(val))))))),
+                        react_1.default.createElement(byggstenar_jsx_1.AmountInput, { value: spending, onChange: setSpending, namn: "N\u00F6jespengar", style: { background: tema_js_1.C.card, width: 104 } }))));
+    const expenseOverview=h(byggstenar_jsx_1.Card,{style:{marginTop:tema_js_1.S.md}},
+        h("div",{className:"me-dash-kicker"},"Månadens utgifter"),
+        h("div",{className:"me-cost-total"},h("span",null,"Min andel totalt"),h("strong",null,(0,hjalpare_js_1.fmt)(utgifter))),
+        utgifter>0&&jagBetalar>=0&&privateTotal>=0&&h("div",{className:"me-split-bar",role:"img","aria-label":"Fördelning mellan min del av familjens utgifter och privata utgifter"},[jagBetalar,privateTotal].map((v,i)=>v>0&&h("span",{key:i,style:{flex:v,background:i===0?"var(--me-green)":"var(--me-blue)"}}))),
+        h("div",{className:"me-cost-legend"},[["Familj – min andel",jagBetalar,"var(--me-green)"],["Privat",privateTotal,"var(--me-blue)"]].map(([label,v,col])=>h("div",{key:label},h("span",null,h("i",{style:{background:col}}),label),h("strong",null,(0,hjalpare_js_1.fmt)(v))))),
+        h("div",{className:"me-budget-note"},"Nöjespengar ingår inte i utgiftssumman ovan."));
+    const compactBudget=h(react_1.default.Fragment,null,
+        h("div",{className:"me-budget-grid"},
+            h("button",{type:"button",className:"me-budget-tile me-savings-tile","aria-expanded":budgetOpen,onClick:()=>setBudgetOpen(v=>!v)},
+                h("span",{className:"me-tile-mark","aria-hidden":true},"↗"),
+                h("span",{className:"me-tile-label"},currentCheckpoint!==undefined?"Avstämt saldo":"Beräknat saldo"),
+                h("strong",{className:"me-tile-value"},Number.isFinite(saldo)?(0,hjalpare_js_1.fmt)(saldo):"—"),
+                pct!==null&&h("span",{className:"me-goal-track",role:"progressbar","aria-label":"Andel av sparmålet","aria-valuemin":0,"aria-valuemax":100,"aria-valuenow":Math.round(pct)},h("span",{style:{width:pct+"%"}})),
+                h("small",null,pct===null?"Visa detaljer":Math.round(pct)+" % av sparmålet")),
+            h("button",{type:"button",className:"me-budget-tile me-remaining-tile","aria-expanded":budgetOpen,onClick:()=>setBudgetOpen(v=>!v)},
+                h("span",{className:"me-tile-mark","aria-hidden":true},"◈"),
+                h("span",{className:"me-tile-label"},"Kvar efter utgifter"),
+                h("strong",{className:"me-tile-value",style:{color:sparande<0?tema_js_1.C.red:undefined}},(0,hjalpare_js_1.fmt)(sparande)),
+                h("small",null,"Efter nöjespengar"))),
+        h("button",{type:"button",className:"me-budget-toggle","aria-expanded":budgetOpen,onClick:()=>setBudgetOpen(v=>!v)},budgetOpen?"Dölj budgetdetaljer ↑":"Stäm av saldo · ändra nöjespengar ↓"),
+        budgetOpen&&budgetDetails,
+        expenseOverview);
+    return (react_1.default.createElement("div", null,
+        react_1.default.createElement(byggstenar_jsx_1.BigTitle, { sub: manadsMening }, "\u00D6versikt"),
+        react_1.default.createElement(NyEnhet, { state: state, setState: setState }),
+        react_1.default.createElement(BackupNotice, { state: state, setState: setState }),
+        react_1.default.createElement(byggstenar_jsx_1.Spalter, { bred: bred, vanster: react_1.default.createElement(react_1.default.Fragment, null,
+                react_1.default.createElement(WalletCard, { year: viewY, month: viewM, onNav: (d) => {
+                        let m = viewM + d, y = viewY;
+                        if (m < 0) {
+                            m = 11;
+                            y--;
+                        }
+                        if (m > 11) {
+                            m = 0;
+                            y++;
+                        }
+                        setView(y, m);
+                    }, onToday: () => { const n = new Date(); setView(n.getFullYear(), n.getMonth()); }, bruttolon: bruttolon, netto: netto, ob: obKr, overtid: overtidKr, fastLon: (0, lonebas_js_1.fastLonForMonth)(settings, viewY, viewM), facit: facit, motPrognos: motPrognos, onDetails: () => setNyhet("lon"), rorligLabel: monthCalc.rorligFranManad !== undefined && monthCalc.rorligFranManad !== viewM
+                        ? hjalpare_js_1.MONTHS[monthCalc.rorligFranManad].slice(0, 3).toLowerCase()
+                        : "" }),
+                !bred && compactBudget,
+                react_1.default.createElement("div", { className:"me-quick-grid" },
+                    [{id:"lon",icon:"↗",title:"Löneavstämning",sub:"Kontrollera din lön"},{id:"wrapped",icon:"✦",title:"Ekonomi Wrapped",sub:"Ditt år i siffror"}].map(a=>react_1.default.createElement("button",{key:a.id,className:"me-new-action me-quick "+a.id,onClick:()=>setNyhet(a.id)},react_1.default.createElement("span",{className:"me-quick-icon","aria-hidden":true},a.icon),react_1.default.createElement("strong",null,a.title),react_1.default.createElement("small",null,a.sub)))),
+
+                nyhet === "lon" && react_1.default.createElement(nyheter_jsx_1.LoneAvstamningSheet, { key: currentMonthKey, state: state, setState: setState, year: viewY, month: viewM, onClose: () => setNyhet(null) }),
+                nyhet === "wrapped" && react_1.default.createElement(nyheter_jsx_1.WrappedSheet, { state: state, year: viewY, onClose: () => setNyhet(null) }),
+                react_1.default.createElement(HeatCalendar, { state: state, year: viewY, month: viewM, fastLon: (0, lonebas_js_1.fastLonForMonth)(settings, viewY, viewM) }),
+                bred && prognosDel), hoger: react_1.default.createElement(react_1.default.Fragment, null,
+                bred && budgetDetails,
+                bred && expenseOverview,
                 react_1.default.createElement(byggstenar_jsx_1.SectionLabel, { right: react_1.default.createElement("button", { onClick: () => setShowAddIncome(true), style: { border: "none", background: "none", color: tema_js_1.C.blue, fontWeight: 700, fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 } },
                         react_1.default.createElement(lucide_react_1.Plus, { size: 14 }),
                         " L\u00E4gg till") },
@@ -2384,6 +2402,7 @@ const byggstenar_jsx_1 = require("../ui/byggstenar.jsx");
 const utgiftslista_jsx_1 = require("../ui/utgiftslista.jsx");
 function PrivateTab({ state, setState, viewY, viewM, setView }) {
     const bred = (0, byggstenar_jsx_1.useBred)();
+    const [costOpen,setCostOpen]=(0,react_1.useState)(false);
     const monthKey = (0, hjalpare_js_1.monthKeyOf)(viewY, viewM);
     const monthLabel = `${hjalpare_js_1.MONTHS[viewM]} ${viewY}`;
     const total = (0, utgifter_js_1.sumExpenses)(state.privateExpenses, monthKey);
@@ -2438,6 +2457,10 @@ function PrivateTab({ state, setState, viewY, viewM, setView }) {
                             : skuldSlut
                                 ? `betald i ${(0, hjalpare_js_1.monthLabelFromKey)(skuldSlut)}`
                                 : "avbetalningen räcker inte"))))), hoger: react_1.default.createElement(react_1.default.Fragment, null,
+                total>0&&aktiva.some(x=>x.belopp>0)&&react_1.default.createElement(byggstenar_jsx_1.Card,{style:{marginBottom:tema_js_1.S.md}},
+                    react_1.default.createElement("button",{type:"button",className:"me-cost-toggle","aria-expanded":costOpen,onClick:()=>setCostOpen(v=>!v)},react_1.default.createElement("span",null,"Största utgifterna"),react_1.default.createElement("span",null,costOpen?"−":"+")),
+                    react_1.default.createElement("div",{className:"me-budget-note"},"Andel av månadens privata utgifter"),
+                    aktiva.filter(x=>x.belopp>0).slice(0,costOpen?aktiva.length:3).map((x,i)=>react_1.default.createElement("div",{className:"me-private-cost",key:i},react_1.default.createElement("div",null,react_1.default.createElement("span",null,x.name),react_1.default.createElement("strong",null,(0,hjalpare_js_1.fmt)(x.belopp))),react_1.default.createElement("div",{className:"me-goal-track"},react_1.default.createElement("span",{style:{width:Math.min(100,x.belopp/total*100)+"%",background:"var(--me-blue)"}}))))),
                 react_1.default.createElement(utgiftslista_jsx_1.ExpenseList, { allItems: state.privateExpenses, setAllItems: (items) => setState((s) => ({ ...s, privateExpenses: items })), monthKey: monthKey, monthLabel: monthLabel, skuldTillaten: true }),
                 react_1.default.createElement("div", { style: { fontSize: 12.5, color: tema_js_1.C.sub, marginTop: 14, padding: "0 4px" } }, "Belopp sparas automatiskt och finns kvar n\u00E4sta g\u00E5ng du \u00F6ppnar appen.")) })));
 }
@@ -6514,6 +6537,49 @@ exports.shiftStyle = shiftStyle;
 // Global CSS injiceras en gång. Rörelsen är kort och funktionell: den bekräftar
 // tryck och förklarar var ark kommer ifrån, utan att fördröja något.
 exports.GLOBAL_CSS = `
+
+/* Design 3.1: responsive dashboard and semantic tab accents */
+:root[data-me-theme=dark]{--me-green:#a4d5b0;--me-blue:#9abcf4;--me-save-bg:#1c2a22;--me-save-line:#33483a;--me-violet-bg:#2a2339;--me-blue-bg:#202b3c;}
+:root[data-me-theme=light]{--me-green:#286d4d;--me-blue:#245ca8;--me-save-bg:#e9f4eb;--me-save-line:#c7dfce;--me-violet-bg:#eee7fa;--me-blue-bg:#e4edfa;}
+.me-app[data-me-tab=schedule]{--me-tab-accent:var(--me-violet);--me-tab-soft:var(--me-violet-bg);}
+.me-app[data-me-tab=family]{--me-tab-accent:var(--me-green);--me-tab-soft:var(--me-save-bg);}
+.me-app[data-me-tab=private]{--me-tab-accent:var(--me-blue);--me-tab-soft:var(--me-blue-bg);}
+.me-app .me-eyebrow{color:var(--me-tab-accent,var(--me-gold));}
+.me-app .me-nav-item[aria-current=page]{color:var(--me-tab-accent,var(--me-gold)) !important;background:var(--me-tab-soft,var(--me-gold-soft)) !important;}
+.me-app[data-me-tab=private] .me-card-hero{background:radial-gradient(ellipse at 95% 0%,#456b9a55,transparent 65%),linear-gradient(145deg,#222f43,#141b26) !important;border-color:#58729766 !important;}
+.me-budget-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px;}
+.me-budget-tile{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:7px;border-radius:20px;padding:13px;border:1px solid var(--me-line);text-align:left;color:inherit;background:var(--me-surface);cursor:pointer;}
+.me-savings-tile{background:var(--me-save-bg);border-color:var(--me-save-line);}
+.me-remaining-tile{background:var(--me-gold-soft);}
+.me-tile-mark{font-size:21px;line-height:1;color:var(--me-gold);}
+.me-savings-tile .me-tile-mark,.me-savings-tile .me-tile-value{color:var(--me-green);}
+.me-tile-label{font-size:11px;line-height:1.35;color:var(--me-muted);font-weight:650;}
+.me-tile-value{font-family:Georgia,serif;font-size:clamp(18px,5.6vw,27px);letter-spacing:-.7px;line-height:1.2;font-weight:400;overflow-wrap:anywhere;max-width:100%;font-variant-numeric:tabular-nums;}
+.me-budget-tile small{font-size:10px;color:var(--me-muted);line-height:1.35;margin-top:auto;}
+.me-goal-track{display:block;width:100%;height:5px;border-radius:10px;background:var(--me-line);overflow:hidden;}
+.me-goal-track span{display:block;height:100%;background:var(--me-green);border-radius:10px;transform-origin:left;animation:me-mix-grow .5s ease-out both;}
+.me-budget-toggle{display:block;width:100%;padding:11px 2px 3px;border:0;background:transparent;color:var(--me-muted);font-size:11.5px;text-align:center;cursor:pointer;}
+.me-budget-details{animation:me-amount-in .24s ease-out;}
+.me-dash-kicker{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--me-muted);font-weight:700;}
+.me-cost-total{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:9px 0 11px;}
+.me-cost-total span{font-size:12px;color:var(--me-muted);}
+.me-cost-total strong{font:400 25px Georgia,serif;letter-spacing:-.6px;white-space:nowrap;}
+.me-split-bar{display:flex;gap:3px;height:7px;overflow:hidden;border-radius:10px;margin:10px 0;}
+.me-split-bar span{min-width:0;border-radius:7px;transform-origin:left;animation:me-mix-grow .6s ease-out both;}
+.me-cost-legend{display:grid;gap:8px;margin-top:10px;font-size:12px;}
+.me-cost-legend>div,.me-private-cost>div:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}
+.me-cost-legend>div>span{display:flex;align-items:center;gap:6px;color:var(--me-muted);}
+.me-cost-legend i{width:7px;height:7px;display:inline-block;border-radius:50%;flex:none;}
+.me-budget-note{font-size:11px;line-height:1.4;color:var(--me-muted);margin-top:10px;}
+.me-family-split{margin:16px 0 8px;padding:12px;border-radius:14px;background:var(--me-save-bg);}
+.me-cost-toggle{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:none;color:inherit;font-weight:700;font-size:14px;padding:0;cursor:pointer;}
+.me-private-cost{margin-top:12px;font-size:12px;line-height:1.4;}
+.me-private-cost>div:first-child{margin-bottom:5px;}
+.me-private-cost>div:first-child>span{min-width:0;overflow-wrap:anywhere;}
+.me-private-cost strong{flex:none;}
+.me-app[data-me-tab=schedule] .me-shift-cell[aria-pressed=true]{outline:2px solid var(--me-violet);outline-offset:1px;}
+@media(prefers-reduced-motion:reduce){.me-goal-track span,.me-split-bar span,.me-budget-details{animation:none}}
+
 /* Design 3.0: UI only */
 :root[data-me-theme=light] { --me-surface:#fffefc; --me-line:#e5ded4; --me-muted:#71685e; --me-gold:#9b571d; --me-gold-soft:#fff2df; --me-violet:#6946a6; --me-violet-soft:#eee7fa; }
 :root[data-me-theme=dark] { --me-surface:#201e1a; --me-line:#3d362d; --me-muted:#b7ada0; --me-gold:#edb478; --me-gold-soft:#34281b; --me-violet:#c4acef; --me-violet-soft:#2a2339; }
