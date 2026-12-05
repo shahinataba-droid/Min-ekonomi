@@ -2402,7 +2402,7 @@ const byggstenar_jsx_1 = require("../ui/byggstenar.jsx");
 const utgiftslista_jsx_1 = require("../ui/utgiftslista.jsx");
 function PrivateTab({ state, setState, viewY, viewM, setView }) {
     const bred = (0, byggstenar_jsx_1.useBred)();
-    const [costOpen,setCostOpen]=(0,react_1.useState)(false);
+    const [costOpen,setCostOpen]=react_1.default.useState(false);
     const monthKey = (0, hjalpare_js_1.monthKeyOf)(viewY, viewM);
     const monthLabel = `${hjalpare_js_1.MONTHS[viewM]} ${viewY}`;
     const total = (0, utgifter_js_1.sumExpenses)(state.privateExpenses, monthKey);
@@ -7122,7 +7122,7 @@ function SkuldSheet({ item, monthKey, monthLabel, onClose, onSave, onRemove }) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BUILD_ID = void 0;
-exports.BUILD_ID = "wrapped-beta-1";
+exports.BUILD_ID = "design-3.1.1";
 
 }};const cache={};function load(id){if(id==='react')return vv.default;if(id==='react-dom/client')return yv;if(id==='lucide-react')return load('icons.jsx');if(cache[id])return cache[id].exports;if(!modules[id])throw Error('Module not found '+id);const m=cache[id]={exports:{}};modules[id](m,m.exports,s=>{if(!s.startsWith('.'))return load(s);const bits=id.split('/');bits.pop();for(const p of s.split('/')){if(p==='..')bits.pop();else if(p!=='.')bits.push(p);}return load(bits.join('/'));});return m.exports;}
 load('entry.jsx');})();
