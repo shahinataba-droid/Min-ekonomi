@@ -8,11 +8,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Min Ekonomi">
+<meta name="apple-mobile-web-app-title" content="Min Ekonomi 4">
 <meta name="color-scheme" content="light dark">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/webp" sizes="192x192" href="me-v4-icon-192.webp">
+<link rel="apple-touch-icon" href="me-v4-icon-192.webp">
 <style>
   * { -webkit-tap-highlight-color: transparent; }
   html, body { margin:0; padding:0; background:#FBFAF8; overscroll-behavior-y: none; }
@@ -29,6 +29,24 @@
 </head>
 <body>
 <div id="root"><div id="boot">Laddar Min Ekonomi …</div></div>
-<script src="app.js?v=110b9e3203"></script>
+<script>
+(function(){
+  const key="min-ekonomi-launch-choice-v1";
+  const requested=new URLSearchParams(location.search).get("version");
+  let saved=null,hasNew=false;
+  try{saved=localStorage.getItem(key);hasNew=!!localStorage.getItem("minekonomi-wrapped-beta:min-ekonomi-state");}catch{}
+  function legacy(){const script=document.createElement("script");script.src="app.js?v=110b9e3203";document.body.appendChild(script);}
+  function openNew(){location.replace("./ekonomi-beta.html");}
+  if(requested==="old"){legacy();return;}
+  if(requested!=="choose"&&saved==="4"){openNew();return;}
+  if(requested!=="choose"&&saved==="old"){legacy();return;}
+  const root=document.getElementById("root");
+  root.innerHTML='<main style="min-height:100dvh;box-sizing:border-box;display:grid;place-items:center;padding:24px;font-family:system-ui,sans-serif"><section style="width:100%;max-width:380px;background:#201b15;color:#f5eee4;padding:26px;box-sizing:border-box;border-radius:26px;box-shadow:0 12px 45px #0003"><img src="me-v4-icon-192.webp" alt="" width="76" height="76" style="border-radius:18px"><h1 style="font-size:26px;margin:16px 0 8px">Min Ekonomi 4</h1><p style="line-height:1.55;color:#d4c7b5">Välj vilken version din installerade app ska öppna framöver. Dina uppgifter i båda versionerna finns kvar separat.</p><p id="me-data-note" style="font-size:14px;line-height:1.5;color:#d4c7b5"></p><button id="me-use-new" style="width:100%;padding:16px;border:0;border-radius:14px;background:#dab07a;color:#201b15;font-weight:700">Starta Min Ekonomi 4</button><button id="me-use-old" style="margin-top:12px;width:100%;padding:14px;border:1px solid #625344;border-radius:14px;background:#2e261e;color:#f5eee4;font-weight:600">Behåll gamla versionen</button></section></main>';
+  document.getElementById("me-data-note").textContent=hasNew?"Dina sparade uppgifter från version 4 finns i den här webbläsaren.":"Version 4 har inga sparade uppgifter i den här webbläsaren ännu. Du kan återställa din krypterade säkerhetskopia efter start.";
+  function choose(value){try{localStorage.setItem(key,value);}catch{}}
+  document.getElementById("me-use-new").onclick=()=>{choose("4");openNew();};
+  document.getElementById("me-use-old").onclick=()=>{choose("old");location.replace("./?version=old");};
+})();
+</script>
 </body>
 </html>

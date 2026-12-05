@@ -1855,6 +1855,7 @@ function SettingsSheet({ state, setState, onClose, aterstall, initialSection }) 
         h("span",{className:"me-settings-icon",style:{background:g.bg,color:g.color},"aria-hidden":true},g.icon),
         h("span",{className:"me-settings-label"},h("strong",null,g.title),h("small",null,g.sub)),
         h("span",{className:"me-settings-chevron","aria-hidden":true},"›"))),
+      h("a",{href:"./?version=choose",style:{fontSize:12,textAlign:"center",color:"var(--me-blue)"}},"Välj version för installerad app"),
       h("small",{className:"me-settings-version"},"Version "+version_js_1.BUILD_ID));
     const selected=group&&h("div",{className:"me-settings-detail",key:section},
       h("button",{type:"button",className:"me-settings-back",onClick:back},"‹ Alla inställningar"),
@@ -8012,7 +8013,7 @@ function SkuldSheet({ item, monthKey, monthLabel, onClose, onSave, onRemove }) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BUILD_ID = void 0;
-exports.BUILD_ID = "4.0.2";
+exports.BUILD_ID = "4.0.3";
 
 }};const cache={};function load(id){if(id==='react')return vv.default;if(id==='react-dom/client')return yv;if(id==='lucide-react')return load('icons.jsx');if(cache[id])return cache[id].exports;if(!modules[id])throw Error('Module not found '+id);const m=cache[id]={exports:{}};modules[id](m,m.exports,s=>{if(!s.startsWith('.'))return load(s);const bits=id.split('/');bits.pop();for(const p of s.split('/')){if(p==='..')bits.pop();else if(p!=='.')bits.push(p);}return load(bits.join('/'));});return m.exports;}
 load('entry.jsx');})();

@@ -3,6 +3,9 @@ on:
   push:
     paths:
       - ekonomi-beta.html
+      - index.html
+      - sw.js
+      - manifest.webmanifest
       - .github/workflows/beta-browser-checks.yml
   workflow_dispatch:
 permissions:
@@ -126,6 +129,21 @@ jobs:
               assert.ok(Object.values(states.current.spendingByMonth).includes(1234),'restored original data');
               assert.ok(Object.values(states.previous.spendingByMonth).includes(5678),'previous data preserved');
               console.log('PASS full encrypted restore and pre-restore snapshot');
+              const oldKey='minekonomi:min-ekonomi-state';
+              await page.evaluate(({oldKey,storageKey})=>localStorage.setItem(oldKey,localStorage.getItem(storageKey)),{oldKey,storageKey});
+              const previousOld=await page.evaluate(key=>localStorage.getItem(key),oldKey);
+              await page.goto('http://127.0.0.1:8765/');
+              await page.getByText('Dina sparade uppgifter från version 4 finns i den här webbläsaren.').waitFor();
+              await page.getByRole('button',{name:'Starta Min Ekonomi 4'}).click();
+              await page.waitForURL('**/ekonomi-beta.html');
+              await nav.waitFor();
+              assert.ok(await page.evaluate(key=>Object.values(JSON.parse(localStorage.getItem(key)).spendingByMonth).includes(1234),storageKey));
+              await page.goto('http://127.0.0.1:8765/');
+              await page.waitForURL('**/ekonomi-beta.html');
+              assert.equal(await page.evaluate(key=>localStorage.getItem(key),oldKey),previousOld);
+              await page.goto('http://127.0.0.1:8765/?version=choose');
+              await page.getByRole('button',{name:'Behåll gamla versionen'}).waitFor();
+              console.log('PASS installed-app launch preference and independent legacy storage');
               assert.deepEqual(errors,[]);
               console.log('PASS no unhandled page errors');
               // A separate browser context, fake OAuth and intercepted Drive API.
