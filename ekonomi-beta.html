@@ -994,7 +994,8 @@ async function driveList(gen=driveSession.gen){
  const query=new URLSearchParams({spaces:"appDataFolder",q:"trashed = false and appProperties has { key='kind' and value='"+DRIVE_KIND+"' }",fields:"nextPageToken,files(id,name,createdTime,size)",orderBy:"createdTime desc",pageSize:"100"});
  const data=await (await driveRequest(DRIVE_ROOT+"?"+query,{},gen)).json();
  driveCheck(gen);
- driveSession.files=(data.files||[]).filter(f=>typeof f.id==="string"&&typeof f.name==="string"&&f.name.startsWith("min-ekonomi-")).slice(0,100);
+ if(!Array.isArray(data.files))throw Error("Google Drive gav en ogiltig lista över säkerhetskopior.");
+ driveSession.files=data.files.filter(f=>f&&typeof f.id==="string"&&typeof f.name==="string"&&f.name.startsWith("min-ekonomi-")).slice(0,100);
  driveSession.listed=true;driveNotify();return driveSession.files;
 }
 function driveSchedule(){
@@ -1030,9 +1031,9 @@ async function driveUpload(text,password,automatic=false){
   driveCheck(gen);if(!created.id)throw Error("Google bekräftade inte att filen sparades.");
   driveSession.last=Date.now();driveSession.lastState=text;driveRememberSuccess();success=true;
   driveStatus("Krypterad kopia sparad på Google Drive.");
-  try{await driveList(gen);}catch(e){if(gen===driveSession.gen)driveStatus("Kopian sparades, men listan kunde inte uppdateras.",true);}
+  try{await driveList(gen);}catch(e){if(gen===driveSession.gen){driveSession.listed=false;driveStatus("Kopian sparades, men listan kunde inte uppdateras. Uppdatera molnkopior före nästa manuella kopia.",true);}}
  }catch(e){if(gen===driveSession.gen)driveStatus("Molnbackup misslyckades: "+(e?.message||"okänt fel"),true);}
- finally{if(gen===driveSession.gen){driveSession.busy=false;if(success)driveSchedule();else if(automatic){driveSession.auto=false;driveSession.pass=null;}driveNotify();}}
+ finally{if(gen===driveSession.gen){driveSession.busy=false;if(success)driveSchedule();else if(driveSession.auto){driveSession.auto=false;driveSession.pass=null;}driveNotify();}}
  return success;
 }
 async function driveUnlockLatest(password,text,auto){
@@ -7948,7 +7949,7 @@ function SkuldSheet({ item, monthKey, monthLabel, onClose, onSave, onRemove }) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BUILD_ID = void 0;
-exports.BUILD_ID = "4.0-rc1-data-safety";
+exports.BUILD_ID = "4.0-rc2-drive-resilience";
 
 }};const cache={};function load(id){if(id==='react')return vv.default;if(id==='react-dom/client')return yv;if(id==='lucide-react')return load('icons.jsx');if(cache[id])return cache[id].exports;if(!modules[id])throw Error('Module not found '+id);const m=cache[id]={exports:{}};modules[id](m,m.exports,s=>{if(!s.startsWith('.'))return load(s);const bits=id.split('/');bits.pop();for(const p of s.split('/')){if(p==='..')bits.pop();else if(p!=='.')bits.push(p);}return load(bits.join('/'));});return m.exports;}
 load('entry.jsx');})();
