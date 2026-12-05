@@ -6151,15 +6151,15 @@ function GlobalStyle() {
 function Card({ children, style, onClick }) {
     return (react_1.default.createElement("div", { className: "me-card"+(style?.background===tema_js_1.C.hero?" me-card-hero":""), onClick: onClick, style: {
             background: tema_js_1.C.card,
-            borderRadius: 21,
+            borderRadius: 22,
             padding: tema_js_1.S.lg,
             border: `1px solid ${tema_js_1.C.hair}`,
-            boxShadow: tema_js_1.THEME_DARK ? "0 6px 20px #0002" : "0 5px 18px #3b2b1510",
+            boxShadow: tema_js_1.THEME_DARK ? "0 3px 12px #0002" : "0 3px 12px #3b2b150a",
             ...style,
         } }, children));
 }
 function SectionLabel({ children, right }) {
-    return (react_1.default.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", margin: "26px 4px 12px" } },
+    return (react_1.default.createElement("div", { className:"me-section-heading", style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", margin: "26px 4px 12px" } },
         react_1.default.createElement("div", { style: { ...tema_js_1.T.label, color: tema_js_1.C.faint } }, children),
         right));
 }
@@ -6190,10 +6190,10 @@ function Hopfalld({ rubrik, under, children }) {
         oppen && react_1.default.createElement("div", { style: { marginTop: 10 } }, children)));
 }
 function BigTitle({ children, sub }) {
-    return (react_1.default.createElement("div", { className:"me-page-title", style: { padding: "24px 4px 10px" } },
+    return (react_1.default.createElement("div", { className:"me-page-title", style: { padding: "26px 4px 16px" } },
         react_1.default.createElement("div", { className:"me-eyebrow" }, "MIN EKONOMI"),
-        react_1.default.createElement("div", { style: { ...tema_js_1.T.display, color: tema_js_1.C.text } }, children),
-        sub && react_1.default.createElement("div", { style: { ...tema_js_1.T.small, color: tema_js_1.C.sub, marginTop: 4, maxWidth: 300 } }, sub)));
+        react_1.default.createElement("h1", { className:"me-page-heading", style: { ...tema_js_1.T.display, color: tema_js_1.C.text } }, children),
+        sub && react_1.default.createElement("div", { className:"me-page-sub", style: { ...tema_js_1.T.small, color: tema_js_1.C.sub, marginTop: 4, maxWidth: 300 } }, sub)));
 }
 function Row({ label, value, sub, onClick, valueColor }) {
     return (react_1.default.createElement("div", { onClick: onClick, style: {
@@ -7351,6 +7351,46 @@ exports.GLOBAL_CSS = `
 .me-app[data-me-tab=schedule] .me-shift-cell[aria-pressed=true]{outline:2px solid var(--me-violet);outline-offset:1px;}
 @media(prefers-reduced-motion:reduce){.me-goal-track span,.me-split-bar span,.me-budget-details{animation:none}}
 
+/* Design 3.9.5: consistent premium surfaces and readable amounts */
+.me-page-title{padding-right:52px !important;}
+.me-page-heading{margin:0;line-height:1.12;letter-spacing:-.9px;overflow-wrap:anywhere;}
+.me-page-sub{line-height:1.55;overflow-wrap:anywhere;}
+.me-section-heading{gap:12px;flex-wrap:wrap;}
+.me-section-heading>div:first-child{color:var(--me-muted) !important;font-size:12px !important;letter-spacing:.65px;line-height:1.45;}
+.me-card{min-width:0;box-sizing:border-box;}
+.me-wallet{min-width:0;box-sizing:border-box;border-radius:26px !important;}
+.me-wallet-amount{font-variant-numeric:tabular-nums;}
+.me-wallet>div:first-child{flex-wrap:wrap;row-gap:8px;}
+.me-wallet>div:first-child>div:first-child{white-space:normal !important;overflow:visible !important;text-overflow:clip !important;}
+.me-wallet>div:first-child button{min-width:36px;min-height:36px;}
+.me-wallet>div:last-child>div{min-width:0;overflow-wrap:anywhere;}
+.me-budget-grid,.me-quick-grid{gap:12px !important;}
+.me-budget-tile{padding:15px !important;min-height:128px;box-sizing:border-box;}
+.me-tile-label{font-size:12px !important;}
+.me-budget-tile small,.me-quick small{font-size:12px !important;line-height:1.45 !important;}
+.me-budget-toggle{min-height:44px;font-size:12px !important;}
+.me-cost-total{flex-wrap:wrap;}
+.me-cost-total strong{font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:anywhere;white-space:normal !important;}
+.me-cost-legend>div>span{min-width:0;overflow-wrap:anywhere;}
+.me-cost-legend strong{flex-shrink:0;font-variant-numeric:tabular-nums;}
+.me-quick{min-height:104px;align-content:start;}
+.me-quick strong{font-size:14px !important;}
+.me-quick small{margin-top:auto;}
+.me-quick-icon{width:38px !important;height:38px !important;}
+@media(max-width:350px){
+  .me-budget-grid,.me-quick-grid{gap:8px !important;}
+  .me-budget-tile{padding:10px !important;}
+  .me-wallet>div:last-child{gap:7px !important;}
+  .me-wallet>div:last-child>div>div:last-child{font-size:13px !important;}
+}
+@media(min-width:850px){
+  .me-page-title{padding-top:32px !important;padding-bottom:20px !important;}
+  .me-page-heading{font-size:38px !important;}
+}
+@media(hover:hover) and (pointer:fine){
+  .me-quick:hover,.me-budget-tile:hover{border-color:var(--me-gold);}
+}
+
 /* Design 3.0: UI only */
 :root[data-me-theme=light] { --me-surface:#fffefc; --me-line:#e5ded4; --me-muted:#71685e; --me-gold:#9b571d; --me-gold-soft:#fff2df; --me-violet:#6946a6; --me-violet-soft:#eee7fa; }
 :root[data-me-theme=dark] { --me-surface:#201e1a; --me-line:#3d362d; --me-muted:#b7ada0; --me-gold:#edb478; --me-gold-soft:#34281b; --me-violet:#c4acef; --me-violet-soft:#2a2339; }
@@ -7904,7 +7944,7 @@ function SkuldSheet({ item, monthKey, monthLabel, onClose, onSave, onRemove }) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BUILD_ID = void 0;
-exports.BUILD_ID = "design-3.9.4-mobile-performance";
+exports.BUILD_ID = "design-3.9.5-visual-polish";
 
 }};const cache={};function load(id){if(id==='react')return vv.default;if(id==='react-dom/client')return yv;if(id==='lucide-react')return load('icons.jsx');if(cache[id])return cache[id].exports;if(!modules[id])throw Error('Module not found '+id);const m=cache[id]={exports:{}};modules[id](m,m.exports,s=>{if(!s.startsWith('.'))return load(s);const bits=id.split('/');bits.pop();for(const p of s.split('/')){if(p==='..')bits.pop();else if(p!=='.')bits.push(p);}return load(bits.join('/'));});return m.exports;}
 load('entry.jsx');})();
