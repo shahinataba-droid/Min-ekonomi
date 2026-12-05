@@ -383,6 +383,7 @@ function MinEkonomi() {
     const [viewM, setViewM] = (0, react_1.useState)(now.getMonth());
     const [tab, setTab] = (0, react_1.useState)("overview");
     const [showSettings, setShowSettings] = (0, react_1.useState)(false);
+    const [settingsStart,setSettingsStart]=(0,react_1.useState)(null);
     // Mörkt läge följer telefonen som standard, men går att låsa i inställningarna.
     const [systemDark, setSystemDark] = (0, react_1.useState)(() => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
     (0, react_1.useEffect)(() => {
@@ -480,9 +481,9 @@ function MinEkonomi() {
         react_1.default.createElement(byggstenar_jsx_1.GlobalStyle, null),
         react_1.default.createElement("div", { style: { maxWidth: bred ? 1040 : 480, margin: "0 auto", padding: bred ? "0 26px 116px" : "0 16px 116px", position: "relative" } },
             react_1.default.createElement("div", { style: { position: "absolute", top: 28, right: 16, zIndex: 5 } },
-                react_1.default.createElement(byggstenar_jsx_1.IconBtn, { icon: lucide_react_1.Settings, onClick: () => setShowSettings(true), label: "Inst\u00E4llningar" })),
+                react_1.default.createElement(byggstenar_jsx_1.IconBtn, { icon: lucide_react_1.Settings, onClick: () => {setSettingsStart(null);setShowSettings(true);}, label: "Inst\u00E4llningar" })),
             react_1.default.createElement("div", { key: tab, className: "me-view" },
-                tab === "overview" && (react_1.default.createElement(oversikt_jsx_1.OverviewTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView, monthCalc: monthCalc, familyTotal: familyTotal, privateTotal: privateTotal })),
+                tab === "overview" && (react_1.default.createElement(oversikt_jsx_1.OverviewTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView, monthCalc: monthCalc, familyTotal: familyTotal, privateTotal: privateTotal, driveBadge:react_1.default.createElement(installningar_jsx_1.DriveStatusBadge,{onOpen:()=>{setSettingsStart("drive");setShowSettings(true);}}) })),
                 tab === "schedule" && (react_1.default.createElement(schema_jsx_1.ScheduleTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView, monthCalc: monthCalc })),
                 tab === "family" && react_1.default.createElement(familj_jsx_1.FamilyTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView }),
                 tab === "private" && react_1.default.createElement(privat_jsx_1.PrivateTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView })),
@@ -520,7 +521,7 @@ function MinEkonomi() {
                     react_1.default.createElement(Icon, { size: 22, strokeWidth: active ? 2.4 : 2 }),
                     react_1.default.createElement("span", { style: { fontSize: 10.5, fontWeight: active ? 700 : 500 } }, t.label)));
             }))),
-        showSettings && (react_1.default.createElement(installningar_jsx_1.SettingsSheet, { state: state, setState: setState, onClose: () => setShowSettings(false), aterstall: ersattData }))));
+        showSettings && (react_1.default.createElement(installningar_jsx_1.SettingsSheet, { state: state, setState: setState, onClose: () => setShowSettings(false), aterstall: ersattData,initialSection:settingsStart }))));
 }
 
 },
@@ -933,13 +934,39 @@ const DRIVE_SCOPE="https://www.googleapis.com/auth/drive.appdata";
 const DRIVE_ROOT="https://www.googleapis.com/drive/v3/files";
 const DRIVE_UPLOAD="https://www.googleapis.com/upload/drive/v3/files";
 const DRIVE_KIND="min-ekonomi-encrypted-v1";
-const driveSession={token:null,expires:0,pass:null,auto:false,busy:false,last:null,lastState:null,pending:null,timer:null,gen:0,message:"",error:false,files:[],listed:false,subscribers:new Set()};
+const DRIVE_STATUS_KEY="min-ekonomi-beta-drive-last-success-v1";
+function driveLastLocal(){try{const n=Number(localStorage.getItem(DRIVE_STATUS_KEY));return Number.isFinite(n)&&n>0&&n<=Date.now()?n:null;}catch{return null;}}
+const driveSession={token:null,expires:0,pass:null,auto:false,busy:false,last:null,lastLocal:driveLastLocal(),lastState:null,pending:null,latest:null,timer:null,expiryTimer:null,gen:0,message:"",error:false,files:[],listed:false,subscribers:new Set()};
+function driveRememberSuccess(){driveSession.lastLocal=driveSession.last;try{localStorage.setItem(DRIVE_STATUS_KEY,String(driveSession.last));}catch{}}
+function driveWatchExpiry(){
+ if(driveSession.expiryTimer)clearTimeout(driveSession.expiryTimer);
+ const gen=driveSession.gen;
+ driveSession.expiryTimer=setTimeout(()=>{if(gen===driveSession.gen)driveDisconnect("Google-anslutningen har löpt ut. Anslut på nytt för fortsatt molnbackup.");},Math.max(0,driveSession.expires-Date.now()-30000));
+}
+function driveTick(){if(driveSession.token&&!driveConnected())driveDisconnect("Google-anslutningen har löpt ut. Anslut på nytt för fortsatt molnbackup.");}
+function driveBadgeData(){
+ const d=driveSession,connected=driveConnected(),pending=!!(d.auto&&d.pending&&d.pending!==d.lastState);
+ if(d.busy&&connected)return {label:"Molnbackup pågår",detail:"Google Drive",tone:"neutral"};
+ if(!connected&&d.lastLocal)return {label:"Molnbackup pausad",detail:"Anslut igen · senaste lokala bekräftelse "+new Date(d.lastLocal).toLocaleString("sv-SE",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}),tone:"warning"};
+ if(!connected)return null;
+ if(d.error)return {label:"Kontrollera molnbackup",detail:"Öppna Google Drive för information",tone:"warning"};
+ if(!d.auto)return {label:"Google Drive ansluten",detail:"Automatisk backup av",tone:"neutral"};
+ if(pending)return {label:"Ändringar väntar på molnbackup",detail:"Automatisk backup aktiv",tone:"neutral"};
+ return {label:"Molnbackup aktiv",detail:d.last?"Sparad "+new Date(d.last).toLocaleTimeString("sv-SE",{hour:"2-digit",minute:"2-digit"}):"Automatisk backup aktiv",tone:"good"};
+}
+exports.DriveStatusBadge=function DriveStatusBadge({onOpen}){
+ const R=react_1.default,h=R.createElement;const [,render]=R.useState(0);
+ R.useEffect(()=>{const update=()=>render(x=>x+1);driveSession.subscribers.add(update);const wake=()=>{driveTick();update();};document.addEventListener("visibilitychange",wake);window.addEventListener("focus",wake);return()=>{driveSession.subscribers.delete(update);document.removeEventListener("visibilitychange",wake);window.removeEventListener("focus",wake);};},[]);
+ const data=driveBadgeData();if(!data)return null;
+ const color=data.tone==="good"?"var(--me-green)":data.tone==="warning"?"var(--me-gold)":tema_js_1.C.sub;
+ return h("button",{type:"button",onClick:onOpen,style:{display:"flex",alignItems:"center",gap:9,width:"100%",padding:"10px 12px",margin:"0 0 12px",background:tema_js_1.C.card,border:"1px solid "+tema_js_1.C.divider,borderRadius:14,textAlign:"left",color:tema_js_1.C.text}},h("span",{style:{fontSize:18,color},"aria-hidden":true},data.tone==="good"?"✓":"☁"),h("span",{style:{display:"grid",gap:2,flex:1,minWidth:0}},h("strong",{style:{fontSize:12,color}},data.label),h("small",{style:{fontSize:11,color:tema_js_1.C.sub,lineHeight:1.35}},data.detail)),h("span",{"aria-hidden":true,style:{color:tema_js_1.C.sub}},"›"));
+};
 function driveNotify(){for(const f of driveSession.subscribers){try{f();}catch{}}}
 function driveStatus(message,error=false){driveSession.message=message;driveSession.error=error;driveNotify();}
 function driveConnected(){return !!driveSession.token&&Date.now()<driveSession.expires-30000;}
 function driveStopTimer(){if(driveSession.timer)clearTimeout(driveSession.timer);driveSession.timer=null;}
 function driveDisconnect(message="Anslutningen har avslutats. Kopior på Google Drive finns kvar."){
- driveStopTimer();Object.assign(driveSession,{token:null,expires:0,pass:null,auto:false,busy:false,last:null,lastState:null,pending:null,files:[],listed:false,gen:driveSession.gen+1});driveStatus(message);
+ driveStopTimer();if(driveSession.expiryTimer)clearTimeout(driveSession.expiryTimer);Object.assign(driveSession,{token:null,expires:0,pass:null,auto:false,busy:false,last:null,lastState:null,pending:null,latest:null,expiryTimer:null,files:[],listed:false,gen:driveSession.gen+1});driveStatus(message);
 }
 function driveCheck(gen){if(gen!==driveSession.gen)throw Error("Anslutningen ändrades.");if(!driveConnected())throw Error("Google-anslutningen har löpt ut. Anslut på nytt.");}
 async function driveRequest(url,options={},gen=driveSession.gen){
@@ -963,14 +990,15 @@ async function driveList(gen=driveSession.gen){
 }
 function driveSchedule(){
  driveStopTimer();
+ if(driveSession.token&&!driveConnected()){driveTick();return;}
  if(!driveSession.auto||!driveSession.pass||!driveSession.pending||driveSession.pending===driveSession.lastState||driveSession.busy)return;
- if(!driveConnected()){driveDisconnect("Google-anslutningen har löpt ut. Anslut på nytt för fortsatt automatisk backup.");return;}
  const wait=Math.max(60000,(driveSession.last||0)+300000-Date.now());
- driveSession.timer=setTimeout(()=>{driveSession.timer=null;if(driveSession.auto&&driveSession.pending!==driveSession.lastState)driveUpload(driveSession.pending,driveSession.pass,true);},wait);
+ driveSession.timer=setTimeout(()=>{driveSession.timer=null;if(driveSession.auto&&driveSession.pending!==driveSession.lastState)driveConnected()?driveUpload(driveSession.pending,driveSession.pass,true):driveTick();},wait);
 }
 function observeDriveState(state){
- if(!driveSession.auto||!state)return;
- try{const text=driveStateText(state);if(text!==driveSession.pending){driveSession.pending=text;driveSchedule();}}catch{driveStatus("Kunde inte förbereda automatisk backup.",true);}
+ if(!state||!driveSession.token)return;
+ driveTick();if(!driveConnected())return;
+ try{const text=driveStateText(state);driveSession.latest=text;if(driveSession.auto&&text!==driveSession.pending){driveSession.pending=text;driveSchedule();driveNotify();}}catch{driveStatus("Kunde inte förbereda automatisk backup.",true);}
 }
 exports.observeDriveState=observeDriveState;
 async function driveUpload(text,password,automatic=false){
@@ -990,7 +1018,7 @@ async function driveUpload(text,password,automatic=false){
   const body="--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(metadata)+"\r\n--"+boundary+"\r\nContent-Type: application/json\r\n\r\n"+encrypted+"\r\n--"+boundary+"--\r\n";
   const created=await (await driveRequest(DRIVE_UPLOAD+"?uploadType=multipart&fields=id,createdTime,name,size",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body},gen)).json();
   driveCheck(gen);if(!created.id)throw Error("Google bekräftade inte att filen sparades.");
-  driveSession.last=Date.now();driveSession.lastState=text;success=true;
+  driveSession.last=Date.now();driveSession.lastState=text;driveRememberSuccess();success=true;
   driveStatus("Krypterad kopia sparad på Google Drive.");
   try{await driveList(gen);}catch(e){if(gen===driveSession.gen)driveStatus("Kopian sparades, men listan kunde inte uppdateras.",true);}
  }catch(e){if(gen===driveSession.gen)driveStatus("Molnbackup misslyckades: "+(e?.message||"okänt fel"),true);}
@@ -1024,7 +1052,7 @@ function DriveBackupPanel({state,aterstall}){
     if(response.error||!response.access_token||!oauth.hasGrantedAllScopes(response,DRIVE_SCOPE)){driveStatus("Google godkände inte åtkomsten. Kontrollera att ditt konto har tillgång till appen.",true);return;}
     const duration=Number(response.expires_in);
     if(!Number.isFinite(duration)||duration<60){driveStatus("Google gav ingen giltig anslutningstid.",true);return;}
-    d.token=response.access_token;d.expires=Date.now()+duration*1000;driveStatus("Ansluten till Google Drive. Inget har laddats upp.");
+    d.token=response.access_token;d.expires=Date.now()+duration*1000;driveWatchExpiry();driveStatus("Ansluten till Google Drive. Inget har laddats upp.");
     d.busy=true;driveNotify();
     try{await driveList(gen);}catch(e){if(gen===d.gen)driveStatus(e.message,true);}
     finally{if(gen===d.gen){d.busy=false;driveNotify();}}
@@ -1039,7 +1067,7 @@ function DriveBackupPanel({state,aterstall}){
   setLocalMsg("");const gen=d.gen;
   let text;try{text=driveStateText(state);}catch{setLocalMsg("Kunde inte läsa aktuell ekonomi.");return;}
   const ok=await driveUpload(text,pwd,false);
-  if(ok&&gen===d.gen&&auto){d.pass=pwd;d.auto=true;d.pending=text;driveSchedule();driveStatus("Automatisk backup aktiv under den här sessionen. Första kopian är sparad.");}
+  if(ok&&gen===d.gen&&auto){d.pass=pwd;d.auto=true;d.pending=d.latest||text;driveSchedule();driveStatus("Automatisk backup aktiv under den här sessionen. Första kopian är sparad.");}
   if(mounted.current){setPassword("");setAgain("");}
  };
  const stop=()=>{d.auto=false;d.pass=null;driveStopTimer();driveStatus("Automatisk backup pausad. Sparade molnkopior finns kvar.");};
@@ -1237,12 +1265,12 @@ function EncryptedBackupPanel({state,aterstall}){
   h("p",{className:"me-budget-note"},"Kopian innehåller appens aktuella ekonomiuppgifter, inte tidigare lokala kopior eller ändringshistorik. Molnlagring görs manuellt. Appen kan inte kontrollera att molntjänsten har slutfört uppladdningen."));
 }
 
-function SettingsSheet({ state, setState, onClose, aterstall }) {
+function SettingsSheet({ state, setState, onClose, aterstall, initialSection }) {
     const { settings } = state;
     const upd = (field, v) => setState((s) => ({ ...s, settings: { ...s.settings, [field]: v } }));
     const [showAddLon, setShowAddLon] = (0, react_1.useState)(false);
     const [avancerat, setAvancerat] = (0, react_1.useState)(false);
-    const [section,setSection]= (0,react_1.useState)(null);
+    const [section,setSection]= (0,react_1.useState)(initialSection||null);
     const [historik,setHistorik]=(0,react_1.useState)(null);
     const [historikFel,setHistorikFel]=(0,react_1.useState)("");
     const [historikBusy,setHistorikBusy]=(0,react_1.useState)(false);
@@ -2663,7 +2691,7 @@ function BudgetInsights({data}){
   h("p",{className:"me-budget-note"},"Bygger på registrerade utgifter och löneberäkningar, inte banktransaktioner. Ändringar från 100 kr visas. Jämförelser kan påverkas av när räkningar förfaller och vilka uppgifter som registrerats."));
 }
 
-function OverviewTab({ state, setState, viewY, viewM, setView, monthCalc, familyTotal, privateTotal }) {
+function OverviewTab({ state, setState, viewY, viewM, setView, monthCalc, familyTotal, privateTotal,driveBadge }) {
     const bred = (0, byggstenar_jsx_1.useBred)();
     const [nyhet, setNyhet] = (0, react_1.useState)(null);
     const [budgetOpen,setBudgetOpen]=(0,react_1.useState)(false);
@@ -2819,6 +2847,7 @@ function OverviewTab({ state, setState, viewY, viewM, setView, monthCalc, family
                 react_1.default.createElement("div", { className:"me-quick-grid" },
                     [{id:"lon",icon:"↗",title:"Löneavstämning",sub:"Kontrollera din lön"},{id:"wrapped",icon:"✦",title:"Ekonomi Wrapped",sub:"Ditt år i siffror"}].map(a=>react_1.default.createElement("button",{key:a.id,className:"me-new-action me-quick "+a.id,onClick:()=>setNyhet(a.id)},react_1.default.createElement("span",{className:"me-quick-icon","aria-hidden":true},a.icon),react_1.default.createElement("strong",null,a.title),react_1.default.createElement("small",null,a.sub)))),
 
+                driveBadge,
                 h(BudgetInsights,{key:currentMonthKey,data:insights}),
                 nyhet === "lon" && react_1.default.createElement(nyheter_jsx_1.LoneAvstamningSheet, { key: currentMonthKey, state: state, setState: setState, year: viewY, month: viewM, onClose: () => setNyhet(null) }),
                 nyhet === "wrapped" && react_1.default.createElement(nyheter_jsx_1.WrappedSheet, { state: state, year: viewY, onClose: () => setNyhet(null) }),
@@ -7794,7 +7823,7 @@ function SkuldSheet({ item, monthKey, monthLabel, onClose, onSave, onRemove }) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BUILD_ID = void 0;
-exports.BUILD_ID = "design-3.9-drive-beta";
+exports.BUILD_ID = "design-3.9.1-drive-status";
 
 }};const cache={};function load(id){if(id==='react')return vv.default;if(id==='react-dom/client')return yv;if(id==='lucide-react')return load('icons.jsx');if(cache[id])return cache[id].exports;if(!modules[id])throw Error('Module not found '+id);const m=cache[id]={exports:{}};modules[id](m,m.exports,s=>{if(!s.startsWith('.'))return load(s);const bits=id.split('/');bits.pop();for(const p of s.split('/')){if(p==='..')bits.pop();else if(p!=='.')bits.push(p);}return load(bits.join('/'));});return m.exports;}
 load('entry.jsx');})();
