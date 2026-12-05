@@ -42,6 +42,7 @@ jobs:
               await page.goto('http://127.0.0.1:8765/ekonomi-beta.html');
               const nav=page.getByRole('navigation',{name:'Huvudmeny'});
               await nav.waitFor();
+              assert.equal(await page.title(),'Min Ekonomi 4.0');
               for(const label of ['Schema','Familj','Privat','Översikt']){
                 await nav.getByRole('button',{name:label,exact:true}).click();
                 await page.waitForTimeout(250);
@@ -152,6 +153,7 @@ jobs:
                 return reply({files:copies.map(c=>c.file)});
               });
               const cp=await cloud.newPage();
+              await cp.clock.install();
               const cloudErrors=[];
               cp.on('pageerror',e=>cloudErrors.push(e.message));
               await cp.goto('http://127.0.0.1:8765/ekonomi-beta.html');
@@ -202,11 +204,24 @@ jobs:
               await cp.getByRole('button',{name:/Molnbackup aktiv/}).waitFor();
               assert.equal(copies.length,1);
               console.log('PASS one-tap trusted-device reconnect from overview');
-              await cp.getByRole('button',{name:/Molnbackup aktiv/}).click();
-              await cp.getByText('Automatisk backup återaktiverad. Senaste kopian matchar den lokala ekonomin.',{exact:true}).waitFor();
-              assert.equal(copies.length,1);
               assert.equal(await cp.evaluate(()=>Object.values(localStorage).some(x=>x.includes('synthetic-cloud-password')||x.includes('fake-test-token'))),false);
               console.log('PASS trusted device resumes after reload without duplicate upload');
+              const cloudInput=cp.getByRole('textbox',{name:'Nöjespengar',exact:true});
+              if(!await cloudInput.isVisible())await cp.getByRole('button',{name:/Stäm av saldo · ändra nöjespengar/}).click();
+              await cloudInput.click();
+              await cp.waitForTimeout(100);
+              await cloudInput.press('ControlOrMeta+a');
+              await cloudInput.pressSequentially('4321',{delay:35});
+              await cloudInput.blur();
+              await cp.waitForFunction(key=>Object.values(JSON.parse(localStorage.getItem(key)||'{}').spendingByMonth||{}).includes(4321),storageKey);
+              await cp.getByRole('button',{name:/Ändringar väntar på molnbackup/}).waitFor();
+              await cp.clock.fastForward(310000);
+              await cp.getByRole('button',{name:/Molnbackup aktiv.*Sparad/}).waitFor({timeout:35000});
+              assert.equal(copies.length,2,'a persisted edit must create exactly one new encrypted copy');
+              await cp.clock.fastForward(310000);
+              assert.equal(copies.length,2,'unchanged data must not trigger another upload');
+              console.log('PASS scheduled automatic backup after local edit and no redundant upload');
+              await cp.getByRole('button',{name:/Molnbackup aktiv/}).click();
               await cp.getByRole('button',{name:'Glöm betrodd enhet',exact:true}).click();
               await cp.getByRole('button',{name:'Glöm betrodd enhet',exact:true}).waitFor({state:'hidden'});
               await cp.reload();
