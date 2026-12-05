@@ -910,35 +910,49 @@ function EncryptedBackupPanel({state,aterstall}){
  const [confirm,setConfirm]=R.useState("");
  const [file,setFile]=R.useState(null);
  const [ready,setReady]=R.useState(null);
+ const [download,setDownload]=R.useState(null);
+ const [paste,setPaste]=R.useState("");
+ const [showText,setShowText]=R.useState(false);
+ const textRef=R.useRef(null);
+ R.useEffect(()=>{
+  if(!ready){setDownload(null);return;}
+  let url=null;
+  try{
+   url=URL.createObjectURL(new Blob([ready.text],{type:"text/plain;charset=utf-8"}));
+   setDownload({name:ready.name,url});
+  }catch{setDownload(null);}
+  return ()=>{if(url)URL.revokeObjectURL(url);};
+ },[ready]);
  const [busy,setBusy]=R.useState(false);
  const [message,setMessage]=R.useState("");
  const [error,setError]=R.useState(false);
  const available=typeof crypto!=="undefined"&&!!crypto.subtle;
  const status=(msg,err=false)=>{setMessage(msg);setError(err);};
- const clear=()=>{setPassword("");setConfirm("");setFile(null);setReady(null);setMessage("");setError(false);};
+ const clear=()=>{setPassword("");setConfirm("");setFile(null);setReady(null);setPaste("");setShowText(false);setMessage("");setError(false);};
  const choose=m=>{if(!busy){clear();setMode(m);}};
  const make=async()=>{
   if(busy||!available)return;
   if(password.length<16||password!==confirm){status("Ange samma lösenord med minst 16 tecken två gånger.",true);return;}
-  setBusy(true);setReady(null);status("Krypterar säkerhetskopian…");
+  setBusy(true);setReady(null);setShowText(false);status("Krypterar säkerhetskopian…");
   try{
    const text=JSON.stringify({...state,lastBackupAt:new Date().toISOString()});
    const encrypted=await encryptEconomyBackup(text,password);
-   setReady({text:encrypted,name:"min-ekonomi-krypterad-"+new Date().toISOString().replace(/[:.]/g,"-")+".json"});
-   status("Kopian är krypterad. Spara filen eller dela den till din molnlagring. Den är inte sparad utanför appen ännu.");
+   setReady({text:encrypted,name:"min-ekonomi-krypterad-"+new Date().toISOString().replace(/[:.]/g,"-")+".txt"});
+   status("Klar att spara! Välj ett av alternativen nedan. Filen är ännu inte sparad utanför appen.");
   }catch(e){status(e?.message||"Kunde inte kryptera kopian.",true);}
   finally{setPassword("");setConfirm("");setBusy(false);}
  };
- const save=()=>{
+ const save=()=>{if(ready&&!busy)status("Nedladdning begärd. Kontrollera Mina filer → Hämtade filer. Hittar du ingen fil, prova Dela krypterad fil eller Kopiera krypterad text.");};
+ const copy=async()=>{
   if(!ready||busy)return;
-  try{lagring_js_1.laddaNerText(ready.name,ready.text);status("Nedladdning begärd. Kontrollera filen i Hämtade filer och flytta den till en säker plats utanför mobilen.");}
-  catch{status("Kunde inte starta nedladdningen.",true);}
+  try{if(!navigator.clipboard?.writeText)throw Error("clipboard");await navigator.clipboard.writeText(ready.text);status("Krypterad text kopierad. Klistra in den i en textfil eller säker anteckning som sparas utanför mobilen.");}
+  catch{setShowText(true);status("Automatisk kopiering stöds inte här. Markera och kopiera den krypterade texten nedan.");}
  };
  const share=async()=>{
   if(!ready||busy)return;
   try{
-   const f=new File([ready.text],ready.name,{type:"application/json"});
-   if(!navigator.canShare?.({files:[f]})||!navigator.share){status("Fildelning stöds inte här. Ladda ner filen och ladda upp den till molnet själv.");return;}
+   const f=new File([ready.text],ready.name,{type:"text/plain"});
+   if(!navigator.canShare?.({files:[f]})||!navigator.share){status("Fildelning stöds inte här. Prova nedladdningslänken eller kopiera den krypterade texten.");return;}
    setBusy(true);
    await navigator.share({files:[f],title:"Min Ekonomi – krypterad säkerhetskopia"});
    status("Filen har lämnats till delningsmenyn. Kontrollera att den finns på den valda lagringsplatsen.");
@@ -946,11 +960,11 @@ function EncryptedBackupPanel({state,aterstall}){
   finally{setBusy(false);}
  };
  const restore=async()=>{
-  if(busy||!available||!file||!password)return;
+  if(busy||!available||(!file&&!paste.trim())||!password)return;
   setBusy(true);status("Läser och dekrypterar kopian…");
   try{
-   if(file.size>BACKUP_LIMIT*2+4096)throw Error("Filen är för stor.");
-   const plain=await decryptEconomyBackup(await file.text(),password);
+   if(file&&file.size>BACKUP_LIMIT*2+4096)throw Error("Filen är för stor.");
+   const plain=await decryptEconomyBackup(file?await file.text():paste.trim(),password);
    const ny=lagring_js_1.tolkaSakerhetskopia(plain);
    if(!window.confirm("Återställa hela appen från den krypterade kopian? "+ny.familyExpenses.length+" familjeutgifter och "+ny.privateExpenses.length+" privata utgifter. Nuvarande data kopieras före återställning.")){status("Återställning avbruten.");return;}
    await aterstall(JSON.stringify(ny));
@@ -962,11 +976,22 @@ function EncryptedBackupPanel({state,aterstall}){
   h("p",{className:"me-settings-notice"},"AES-256-GCM-kryptering med lösenord. Inga uppgifter eller lösenord skickas till GitHub. Lösenordet sparas inte i appens lagring. Glömmer du det kan kopian inte öppnas. Använd en lång unik lösenfras, gärna flera slumpmässiga ord."),
   !available&&h("p",{role:"alert"},"Kryptering är inte tillgänglig i den här webbläsaren. Öppna appen via HTTPS i en modern webbläsare."),
   h("div",{style:{display:"flex",gap:8}},[["export","Skapa kopia"],["restore","Återställ"]].map(([id,label])=>h("button",{key:id,type:"button",disabled:busy,"aria-pressed":mode===id,onClick:()=>choose(id),style:{...tema_js_1.secondaryBtnStyle,flex:1,...(mode===id?{background:tema_js_1.C.ink,color:tema_js_1.C.onInk}:{})}},label))),
-  mode==="restore"&&h("label",{style:{display:"grid",gap:6,fontSize:13}},"Välj krypterad fil",h("input",{type:"file",accept:".json,application/json",disabled:busy,onChange:e=>{setFile(e.target.files?.[0]||null);status("");},style:{maxWidth:"100%"}})),
-  pwd(password,setPassword,"Lösenord"),
-  mode==="export"&&pwd(confirm,setConfirm,"Upprepa lösenord"),
-  mode==="export"?h("button",{type:"button",disabled:busy||!available||password.length<16||password!==confirm,style:tema_js_1.primaryBtnStyle,onClick:make},"Kryptera säkerhetskopia"):h("button",{type:"button",disabled:busy||!available||!password||!file,style:tema_js_1.primaryBtnStyle,onClick:restore},"Dekryptera och granska"),
-  mode==="export"&&ready&&h("div",{style:{display:"grid",gap:8}},h("button",{type:"button",disabled:busy,style:tema_js_1.primaryBtnStyle,onClick:save},"Ladda ner krypterad fil"),h("button",{type:"button",disabled:busy,style:tema_js_1.secondaryBtnStyle,onClick:share},"Dela till molnlagring")),
+  mode==="restore"&&h("label",{style:{display:"grid",gap:6,fontSize:13}},"Välj krypterad fil",h("input",{type:"file",accept:".txt,.json,text/plain,application/json",disabled:busy,onChange:e=>{setFile(e.target.files?.[0]||null);setPaste("");status("");},style:{maxWidth:"100%"}})),
+  mode==="restore"&&!file&&h("label",{style:{display:"grid",gap:6,fontSize:13}},"Eller klistra in krypterad text",h("textarea",{value:paste,disabled:busy,onChange:e=>{setPaste(e.target.value);status("");},placeholder:"Klistra in hela den krypterade kopian",maxLength:BACKUP_LIMIT*2+4096,rows:4,style:{...tema_js_1.inputStyle,width:"100%",boxSizing:"border-box",fontSize:12}})),
+  mode==="export"&&!ready&&h("p",{className:"me-budget-note"},"Steg 1: Skapa kopian med ett lösenord. Steg 2: Välj hur filen ska sparas när den är färdig."),
+  (mode==="restore"||!ready)&&pwd(password,setPassword,"Lösenord"),
+  mode==="export"&&!ready&&pwd(confirm,setConfirm,"Upprepa lösenord"),
+  mode==="export"?(!ready&&h("button",{type:"button",disabled:busy||!available||password.length<16||password!==confirm,style:tema_js_1.primaryBtnStyle,onClick:make},busy?"Krypterar…":"Kryptera säkerhetskopia")):h("button",{type:"button",disabled:busy||!available||!password||(!file&&!paste.trim()),style:tema_js_1.primaryBtnStyle,onClick:restore},"Dekryptera och granska"),
+  mode==="export"&&ready&&h("div",{style:{display:"grid",gap:10,padding:14,border:"1px solid "+tema_js_1.C.divider,borderRadius:18,background:tema_js_1.C.greenSoft}},
+    h("strong",{style:{color:tema_js_1.C.green,fontSize:16}},"✓ Krypterad kopia klar"),
+    h("small",{style:{overflowWrap:"anywhere",color:tema_js_1.C.sub}},ready.name+" · "+Math.ceil(ready.text.length/1024)+" kB"),
+    download?.name===ready.name&&!busy&&h("a",{href:download.url,download:ready.name,onClick:save,style:{...tema_js_1.primaryBtnStyle,textDecoration:"none",textAlign:"center",boxSizing:"border-box"}},"Ladda ner krypterad fil"),
+    !busy&&ready.text.length<=750000&&h("a",{href:"data:text/plain;charset=utf-8,"+encodeURIComponent(ready.text),download:ready.name,onClick:save,style:{...tema_js_1.secondaryBtnStyle,textDecoration:"none",textAlign:"center",boxSizing:"border-box"}},"Alternativ nedladdning"),
+    h("button",{type:"button",disabled:busy,style:tema_js_1.secondaryBtnStyle,onClick:share},"Dela krypterad fil"),
+    h("button",{type:"button",disabled:busy,style:tema_js_1.secondaryBtnStyle,onClick:copy},"Kopiera krypterad text"),
+    h("button",{type:"button",disabled:busy,style:tema_js_1.secondaryBtnStyle,onClick:()=>setShowText(v=>!v)},showText?"Dölj krypterad text":"Visa krypterad text"),
+    showText&&h("textarea",{ref:textRef,readOnly:true,value:ready.text,rows:5,onFocus:e=>e.target.select(),style:{...tema_js_1.inputStyle,width:"100%",boxSizing:"border-box",fontSize:11},"aria-label":"Krypterad säkerhetskopia"}),
+    h("button",{type:"button",disabled:busy,style:tema_js_1.secondaryBtnStyle,onClick:clear},"Skapa en ny kopia")),
   message&&h("p",{role:error?"alert":"status",style:{fontSize:13,color:error?tema_js_1.C.red:tema_js_1.C.sub,lineHeight:1.5,margin:0}},message),
   h("p",{className:"me-budget-note"},"Kopian innehåller appens aktuella ekonomiuppgifter, inte tidigare lokala kopior eller ändringshistorik. Molnlagring görs manuellt. Appen kan inte kontrollera att molntjänsten har slutfört uppladdningen."));
 }
@@ -7526,7 +7551,7 @@ function SkuldSheet({ item, monthKey, monthLabel, onClose, onSave, onRemove }) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BUILD_ID = void 0;
-exports.BUILD_ID = "design-3.6-encrypted-backup";
+exports.BUILD_ID = "design-3.6.1-backup-export";
 
 }};const cache={};function load(id){if(id==='react')return vv.default;if(id==='react-dom/client')return yv;if(id==='lucide-react')return load('icons.jsx');if(cache[id])return cache[id].exports;if(!modules[id])throw Error('Module not found '+id);const m=cache[id]={exports:{}};modules[id](m,m.exports,s=>{if(!s.startsWith('.'))return load(s);const bits=id.split('/');bits.pop();for(const p of s.split('/')){if(p==='..')bits.pop();else if(p!=='.')bits.push(p);}return load(bits.join('/'));});return m.exports;}
 load('entry.jsx');})();
