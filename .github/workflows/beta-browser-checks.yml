@@ -53,7 +53,11 @@ jobs:
               const spend=async (amount)=>{
                 const input=page.getByRole('textbox',{name:'Nöjespengar',exact:true});
                 if(!await input.isVisible())await page.getByRole('button',{name:/Stäm av saldo · ändra nöjespengar/}).click();
-                await input.fill(String(amount));
+                await input.click();
+                await page.waitForTimeout(100);
+                await input.press('ControlOrMeta+a');
+                await input.pressSequentially(String(amount),{delay:35});
+                assert.equal(await input.inputValue(),String(amount),'typed value before blur');
                 await input.blur();
                 await page.waitForFunction(({key,amount})=>Object.values(JSON.parse(localStorage.getItem(key)||'{}').spendingByMonth||{}).includes(amount),{key:storageKey,amount});
               };
@@ -112,6 +116,81 @@ jobs:
               console.log('PASS full encrypted restore and pre-restore snapshot');
               assert.deepEqual(errors,[]);
               console.log('PASS no unhandled page errors');
+              // A separate browser context, fake OAuth and intercepted Drive API.
+              // No real Google account, OAuth credentials or private data are used.
+              const cloud=await browser.newContext({...devices['Galaxy S9+']});
+              await cloud.addInitScript(()=>{
+                window.google={accounts:{oauth2:{
+                  hasGrantedAllScopes:()=>true,
+                  initTokenClient:({callback})=>({requestAccessToken:()=>callback({access_token:'fake-test-token',expires_in:3600})})
+                }}};
+              });
+              const copies=[];
+              let failUpload=false;
+              await cloud.route('https://www.googleapis.com/**',async route=>{
+                const request=route.request(),u=new URL(request.url());
+                assert.equal(request.headers().authorization,'Bearer fake-test-token');
+                const reply=(json,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(json)});
+                if(request.method()==='POST'){
+                  if(failUpload)return reply({error:'synthetic failure'},503);
+                  const body=request.postData();
+                  const boundary=request.headers()['content-type'].split('boundary=')[1];
+                  const parts=body.split('--'+boundary);
+                  const metadata=JSON.parse(parts[1].split('\r\n\r\n')[1].trim());
+                  const encrypted=JSON.parse(parts[2].split('\r\n\r\n')[1].trim());
+                  assert.deepEqual(metadata.parents,['appDataFolder']);
+                  assert.equal(encrypted.cipher,'AES-256-GCM');
+                  assert.ok(!body.includes('spendingByMonth'));
+                  const file={id:'copy-'+(copies.length+1),name:metadata.name,createdTime:new Date().toISOString(),size:JSON.stringify(encrypted).length};
+                  copies.unshift({file,encrypted});
+                  return reply(file);
+                }
+                if(u.searchParams.get('alt')==='media'){
+                  const id=u.pathname.split('/').pop();
+                  return reply(copies.find(c=>c.file.id===id).encrypted);
+                }
+                return reply({files:copies.map(c=>c.file)});
+              });
+              const cp=await cloud.newPage();
+              const cloudErrors=[];
+              cp.on('pageerror',e=>cloudErrors.push(e.message));
+              await cp.goto('http://127.0.0.1:8765/ekonomi-beta.html');
+              await cp.getByRole('button',{name:'Inställningar',exact:true}).click();
+              await cp.getByRole('button',{name:/Google Drive/}).click();
+              const connect=async()=>{
+                await cp.getByRole('button',{name:'Anslut Google Drive',exact:true}).click();
+                await cp.getByText('Ansluten till Google Drive. Inget har laddats upp.',{exact:true}).waitFor();
+              };
+              await connect();
+              await cp.getByText('Inga molnkopior hittades.',{exact:true}).waitFor();
+              await cp.getByLabel('Lösenord för molnbackup',{exact:true}).fill('synthetic-cloud-password');
+              await cp.getByLabel('Upprepa lösenord',{exact:true}).fill('synthetic-cloud-password');
+              await cp.getByRole('button',{name:'Aktivera automatisk backup',exact:true}).click();
+              await cp.getByText('Automatisk backup aktiv under den här sessionen. Kopian är sparad.',{exact:true}).waitFor();
+              assert.equal(copies.length,1);
+              console.log('PASS simulated Drive initial encrypted upload');
+              await cp.getByRole('button',{name:'Koppla från denna session',exact:true}).click();
+              await connect();
+              const key=cp.getByLabel('Lösenord till tidigare molnkopia',{exact:true});
+              await key.fill('wrong-cloud-password');
+              cp.once('dialog',d=>d.accept());
+              await cp.getByRole('button',{name:'Återaktivera automatisk backup',exact:true}).click();
+              await cp.getByText(/Kunde inte låsa upp molnbackup/).waitFor();
+              assert.equal(copies.length,1);
+              await key.fill('synthetic-cloud-password');
+              cp.once('dialog',d=>d.accept());
+              await cp.getByRole('button',{name:'Återaktivera automatisk backup',exact:true}).click();
+              await cp.getByText(/Automatisk backup återaktiverad/).waitFor();
+              assert.equal(copies.length,1,'unchanged data must not duplicate cloud copy');
+              console.log('PASS simulated Drive password verification and deduplication');
+              failUpload=true;
+              await cp.getByRole('button',{name:'Spara krypterad molnkopia nu',exact:true}).click();
+              await cp.getByText(/Molnbackup misslyckades/).waitFor();
+              await cp.getByText('Automatisk backup av',{exact:true}).waitFor();
+              assert.equal(copies.length,1);
+              assert.deepEqual(cloudErrors,[]);
+              console.log('PASS simulated Drive upload failure pauses backup');
+              await cloud.close();
             } finally {await browser.close();}
           })().catch(e=>{console.error(e);process.exit(1)});
           EOF
