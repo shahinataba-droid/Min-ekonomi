@@ -989,9 +989,10 @@ async function driveList(gen=driveSession.gen){
  driveSession.listed=true;driveNotify();return driveSession.files;
 }
 function driveSchedule(){
- driveStopTimer();
  if(driveSession.token&&!driveConnected()){driveTick();return;}
- if(!driveSession.auto||!driveSession.pass||!driveSession.pending||driveSession.pending===driveSession.lastState||driveSession.busy)return;
+ if(!driveSession.auto||!driveSession.pass||!driveSession.pending||driveSession.pending===driveSession.lastState||driveSession.busy){driveStopTimer();return;}
+ // Repeated edits update the payload, not the existing timer's deadline.
+ if(driveSession.timer)return;
  const wait=Math.max(60000,(driveSession.last||0)+300000-Date.now());
  driveSession.timer=setTimeout(()=>{driveSession.timer=null;if(driveSession.auto&&driveSession.pending!==driveSession.lastState)driveConnected()?driveUpload(driveSession.pending,driveSession.pass,true):driveTick();},wait);
 }
@@ -1025,6 +1026,39 @@ async function driveUpload(text,password,automatic=false){
  finally{if(gen===driveSession.gen){driveSession.busy=false;if(success)driveSchedule();else if(automatic){driveSession.auto=false;driveSession.pass=null;}driveNotify();}}
  return success;
 }
+async function driveUnlockLatest(password,text,auto){
+ const d=driveSession,gen=d.gen;
+ if(d.busy||!driveConnected()||!d.listed||!d.files.length)return false;
+ if(typeof password!=="string"||password.length<16){driveStatus("Ange lösenfrasen till den senaste molnkopian.",true);return false;}
+ d.busy=true;d.latest=text;driveNotify();driveStatus("Kontrollerar lösenordet mot senaste molnkopian…");
+ let validated=false;
+ try{
+  // Refresh list first so the check applies to the actual latest backup.
+  await driveList(gen);const latest=d.files[0];
+  if(!latest)throw Error("Ingen tidigare molnkopia finns. Skapa en första kopia i stället.");
+  if(Number(latest.size)>BACKUP_LIMIT*2+4096)throw Error("Kopian är för stor.");
+  const res=await driveRequest(DRIVE_ROOT+"/"+encodeURIComponent(latest.id)+"?alt=media",{},gen);
+  const decoded=await decryptEconomyBackup(await res.text(),password);
+  driveCheck(gen);
+  const parsed=lagring_js_1.tolkaSakerhetskopia(decoded);
+  d.lastState=driveStateText(parsed);
+  validated=true;
+ }catch(e){if(gen===d.gen)driveStatus("Kunde inte låsa upp molnbackup: "+(e?.message||"okänt fel"),true);}
+ finally{if(gen===d.gen){d.busy=false;driveNotify();}}
+ if(!validated||gen!==d.gen||!driveConnected())return false;
+ if(auto){d.pass=password;d.auto=true;d.pending=d.latest||text;}
+ if(d.lastState===text){
+  if(auto)driveSchedule();
+  driveStatus(auto?"Automatisk backup återaktiverad. Senaste kopian matchar den lokala ekonomin.":"Senaste molnkopian matchar redan den lokala ekonomin.");
+  return true;
+ }
+ // Only upload local data after explicit user action and successful key check.
+ const ok=await driveUpload(text,password,false);
+ if(gen!==d.gen)return false;
+ if(!ok&&auto){d.pass=null;d.auto=false;driveStopTimer();driveNotify();}
+ else if(ok&&auto){driveSchedule();driveStatus("Automatisk backup återaktiverad. Ny krypterad kopia sparad.");}
+ return ok;
+}
 function DriveBackupPanel({state,aterstall}){
  const R=react_1.default,h=R.createElement;
  const [,render]=R.useState(0),[gis,setGis]=R.useState(false),[gisError,setGisError]=R.useState(false),[password,setPassword]=R.useState(""),[again,setAgain]=R.useState(""),[selected,setSelected]=R.useState(null),[verified,setVerified]=R.useState(null),[checking,setChecking]=R.useState(false),[localMsg,setLocalMsg]=R.useState("");
@@ -1039,7 +1073,8 @@ function DriveBackupPanel({state,aterstall}){
   const timer=setTimeout(()=>{if(active&&!window.google?.accounts?.oauth2)setGisError(true);},15000);
   return()=>{active=false;clearTimeout(timer);script.removeEventListener("load",ready);script.removeEventListener("error",failed);};
  },[]);
- const d=driveSession,connected=driveConnected();
+ const d=driveSession,connected=driveConnected(),existing=d.listed&&d.files.length>0;
+ const passRef=R.useRef(null),againRef=R.useRef(null);
  const connect=()=>{
   if(!gis||d.busy||checking)return;
   driveDisconnect("Öppnar Googles konto- och behörighetsdialog…");
@@ -1062,13 +1097,22 @@ function DriveBackupPanel({state,aterstall}){
  };
  const save=async auto=>{
   if(!connected||d.busy||checking)return;
-  const pwd=d.auto&&d.pass?d.pass:password;
-  if(pwd.length<16||(!d.auto&&pwd!==again)){setLocalMsg("Ange samma lösenord med minst 16 tecken två gånger.");return;}
+  const pwd=d.auto&&d.pass?d.pass:(passRef.current?.value??password);
+  const second=againRef.current?.value??again;
+  if(!d.listed){setLocalMsg("Uppdatera molnkopior först så att appen kan kontrollera om det finns en tidigare kopia.");return;}
+  if(pwd.length<16||(!d.auto&&!existing&&pwd!==second)){setLocalMsg(existing?"Ange lösenordet till din tidigare molnkopia (minst 16 tecken).":"Ange samma lösenord med minst 16 tecken två gånger.");return;}
   setLocalMsg("");const gen=d.gen;
   let text;try{text=driveStateText(state);}catch{setLocalMsg("Kunde inte läsa aktuell ekonomi.");return;}
+  if(!d.auto&&existing){
+   if(!window.confirm("Använd den här enhetens ekonomi för nya molnkopior? Om det här är en ny mobil, kontrollera och återställ din tidigare kopia först. Äldre molnkopior raderas inte."))return;
+   const ok=await driveUnlockLatest(pwd,text,auto);
+   if(ok&&mounted.current){setPassword("");setAgain("");}
+   return;
+  }
+  d.latest=text;
   const ok=await driveUpload(text,pwd,false);
-  if(ok&&gen===d.gen&&auto){d.pass=pwd;d.auto=true;d.pending=d.latest||text;driveSchedule();driveStatus("Automatisk backup aktiv under den här sessionen. Första kopian är sparad.");}
-  if(mounted.current){setPassword("");setAgain("");}
+  if(ok&&gen===d.gen&&auto){d.pass=pwd;d.auto=true;d.pending=d.latest||text;driveSchedule();driveStatus("Automatisk backup aktiv under den här sessionen. Kopian är sparad.");}
+  if(ok&&mounted.current){setPassword("");setAgain("");}
  };
  const stop=()=>{d.auto=false;d.pass=null;driveStopTimer();driveStatus("Automatisk backup pausad. Sparade molnkopior finns kvar.");};
  const refresh=async()=>{if(d.busy||checking||!connected)return;const gen=d.gen;d.busy=true;driveNotify();try{await driveList(gen);driveStatus("Molnkopior uppdaterade.");}catch(e){if(gen===d.gen)driveStatus(e.message,true);}finally{if(gen===d.gen){d.busy=false;driveSchedule();driveNotify();}}};
@@ -1093,7 +1137,7 @@ function DriveBackupPanel({state,aterstall}){
  };
  const locked=d.busy||checking;
  const btn=(label,fn,primary=false,disabled=false)=>h("button",{type:"button",onClick:fn,disabled:locked||disabled,style:primary?tema_js_1.primaryBtnStyle:tema_js_1.secondaryBtnStyle},label);
- const pw=(label,v,set)=>h("label",{style:{display:"grid",gap:5,fontSize:13}},label,h("input",{type:"password",value:v,maxLength:1024,autoComplete:selected?"current-password":"new-password",disabled:locked,onChange:e=>{set(e.target.value);setVerified(null);},style:{...tema_js_1.inputStyle,width:"100%",boxSizing:"border-box"}}));
+ const pw=(label,v,set,ref)=>h("label",{style:{display:"grid",gap:5,fontSize:13}},label,h("input",{ref,type:"password",value:v,maxLength:1024,autoComplete:selected||existing?"current-password":"new-password",autoCapitalize:"none",spellCheck:false,disabled:locked,onChange:e=>{set(e.target.value);setVerified(null);},style:{...tema_js_1.inputStyle,width:"100%",boxSizing:"border-box"}}));
  return h("div",{style:{display:"grid",gap:12}},
   h("p",{className:"me-settings-notice"},"Privat Google Drive-backup. Ekonomin krypteras på enheten innan den skickas. Appen begär endast åtkomst till sin egen dolda appdatamapp."),
   h("div",{style:{padding:14,border:"1px solid "+tema_js_1.C.divider,borderRadius:16,display:"grid",gap:7}},
@@ -1105,11 +1149,12 @@ function DriveBackupPanel({state,aterstall}){
   connected&&!selected&&h("div",{style:{display:"grid",gap:10}},
    h("strong",null,"Skapa en ny säkerhetskopia"),
    !d.auto&&h("p",{style:{fontSize:12,lineHeight:1.5,margin:0}},"Använd minst 16 tecken och spara lösenfrasen på en säker plats. Samma lösenfras behövs på nästa mobil. Lösenord och åtkomsttoken sparas bara i minnet under denna session."),
-   !d.auto&&pw("Lösenord för molnbackup",password,setPassword),
-   !d.auto&&pw("Upprepa lösenord",again,setAgain),
+   !d.auto&&existing&&h("p",{style:{fontSize:12,lineHeight:1.5,margin:0}},"Tidigare kopia hittad. Ange dess lösenfras en gång. Appen kontrollerar den innan nya kopior sparas. På en ny mobil bör du först kontrollera och återställa din gamla kopia."),
+   !d.auto&&pw(existing?"Lösenord till tidigare molnkopia":"Lösenord för molnbackup",password,setPassword,passRef),
+   !d.auto&&!existing&&pw("Upprepa lösenord",again,setAgain,againRef),
    btn("Spara krypterad molnkopia nu",()=>save(false),true),
-   d.auto?btn("Pausa automatisk backup",stop):btn("Aktivera automatisk backup",()=>save(true)),
-   h("small",{style:{lineHeight:1.5,color:tema_js_1.C.sub}},"När automatiken är på sparas ändrad ekonomi efter minst en minut, högst en gång per fem minuter. Ny kopia skapas utan att ersätta äldre. Ingen uppladdning när appen är stängd. Vid ny session eller utgången Google-åtkomst måste du ansluta igen.")),
+   d.auto?btn("Pausa automatisk backup",stop):btn(existing?"Återaktivera automatisk backup":"Aktivera automatisk backup",()=>save(true)),
+   h("small",{style:{lineHeight:1.5,color:tema_js_1.C.sub}},"När automatiken är på sparas ändrad ekonomi efter minst en minut, högst en gång per fem minuter. Upprepade ändringar flyttar inte fram en redan planerad kopia. Ny kopia skapas utan att ersätta äldre. Ingen uppladdning när appen är stängd. Vid ny session eller utgången Google-åtkomst måste du ansluta igen.")),
   connected&&h("div",{style:{display:"grid",gap:9}},h("strong",null,"Tidigare molnkopior"),btn("Uppdatera molnkopior",refresh),d.listed&&!d.files.length&&h("small",null,"Inga molnkopior hittades."),
    d.files.slice(0,30).map(f=>btn(new Date(f.createdTime).toLocaleString("sv-SE")+" · "+Math.ceil(Number(f.size||0)/1024)+" kB",()=>{setSelected(f);setVerified(null);setPassword("");setAgain("");setLocalMsg("");}))),
   selected&&connected&&h("div",{style:{display:"grid",gap:9,padding:12,border:"1px solid "+tema_js_1.C.divider,borderRadius:14}},
@@ -7823,7 +7868,7 @@ function SkuldSheet({ item, monthKey, monthLabel, onClose, onSave, onRemove }) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BUILD_ID = void 0;
-exports.BUILD_ID = "design-3.9.1-drive-status";
+exports.BUILD_ID = "design-3.9.2-drive-resume";
 
 }};const cache={};function load(id){if(id==='react')return vv.default;if(id==='react-dom/client')return yv;if(id==='lucide-react')return load('icons.jsx');if(cache[id])return cache[id].exports;if(!modules[id])throw Error('Module not found '+id);const m=cache[id]={exports:{}};modules[id](m,m.exports,s=>{if(!s.startsWith('.'))return load(s);const bits=id.split('/');bits.pop();for(const p of s.split('/')){if(p==='..')bits.pop();else if(p!=='.')bits.push(p);}return load(bits.join('/'));});return m.exports;}
 load('entry.jsx');})();
