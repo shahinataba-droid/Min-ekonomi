@@ -1,0 +1,80 @@
+name: Beta browser checks
+on:
+  push:
+    paths:
+      - ekonomi-beta.html
+      - .github/workflows/beta-browser-checks.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated browser test dependencies
+        run: |
+          mkdir -p /tmp/economy-browser
+          cd /tmp/economy-browser
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Test beta with synthetic data only
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/economy-http.log 2>&1 &
+          cd /tmp/economy-browser
+          cat > check.cjs <<'EOF'
+          const { chromium, devices } = require('playwright');
+          const assert = require('node:assert/strict');
+          (async () => {
+            const browser = await chromium.launch({headless:true});
+            const errors=[];
+            try {
+              const ctx=await browser.newContext({...devices['Galaxy S9+'],acceptDownloads:true});
+              const page=await ctx.newPage();
+              page.on('pageerror', e=>errors.push(e.message));
+              await page.goto('http://127.0.0.1:8765/ekonomi-beta.html');
+              const nav=page.getByRole('navigation',{name:'Huvudmeny'});
+              await nav.waitFor();
+              for(const label of ['Schema','Familj','Privat','Översikt']){
+                await nav.getByRole('button',{name:label,exact:true}).click();
+                await page.waitForTimeout(250);
+                assert.equal(await nav.count(),1,'Navigation remains present after '+label);
+                assert.equal(await nav.getByRole('button',{name:label,exact:true}).getAttribute('aria-current'),'page');
+                console.log('PASS tab '+label);
+              }
+              await page.getByRole('button',{name:'Inställningar',exact:true}).click();
+              await page.getByRole('button',{name:/Krypterad säkerhetskopia/}).click();
+              await page.getByRole('button',{name:'Testa krypteringen (utan privata uppgifter)'}).click();
+              await page.getByText('Krypteringstest godkänt.',{exact:false}).waitFor({timeout:35000});
+              console.log('PASS browser Web Crypto roundtrip');
+              await page.getByLabel('Lösenord',{exact:true}).fill('only-synthetic-test-password');
+              await page.getByLabel('Upprepa lösenord',{exact:true}).fill('only-synthetic-test-password');
+              await page.getByRole('button',{name:'Kryptera säkerhetskopia',exact:true}).click();
+              await page.getByText('Krypterad kopia klar',{exact:false}).waitFor({timeout:35000});
+              const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('link',{name:'Ladda ner krypterad fil',exact:true}).click()]);
+              const path=await download.path();
+              const raw=require('node:fs').readFileSync(path,'utf8');
+              const data=JSON.parse(raw);
+              assert.equal(data.cipher,'AES-256-GCM');
+              assert.equal(data.format,'MinEkonomi:encrypted:v1');
+              assert.ok(data.data.length>32);
+              assert.ok(!raw.includes('fastLon'));
+              console.log('PASS encrypted download');
+              await page.getByRole('button',{name:'Återställ',exact:true}).click();
+              await page.locator('input[type=file]').setInputFiles({name:'synthetic.txt',mimeType:'text/plain',buffer:Buffer.from(raw)});
+              await page.getByLabel('Lösenord',{exact:true}).fill('only-synthetic-test-password');
+              await page.getByRole('button',{name:'Dekryptera och granska'}).click();
+              await page.getByText('Säkerhetskopian kan läsas',{exact:false}).waitFor({timeout:35000});
+              await page.getByRole('button',{name:'Avsluta kontroll utan återställning'}).click();
+              console.log('PASS preview without restoring');
+              assert.deepEqual(errors,[]);
+              console.log('PASS no unhandled page errors');
+            } finally {await browser.close();}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          EOF
+          node check.cjs
