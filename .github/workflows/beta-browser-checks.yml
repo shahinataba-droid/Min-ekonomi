@@ -68,7 +68,7 @@ jobs:
               assert.ok(!raw.includes('fastLon'));
               console.log('PASS encrypted download');
               await page.getByRole('button',{name:'Återställ',exact:true}).click();
-              await page.locator('input[type=file]').setInputFiles({name:'synthetic.txt',mimeType:'text/plain',buffer:Buffer.from(raw)});
+              await page.getByLabel('Välj krypterad fil',{exact:true}).setInputFiles({name:'synthetic.txt',mimeType:'text/plain',buffer:Buffer.from(raw)});
               await page.getByLabel('Lösenord',{exact:true}).fill('only-synthetic-test-password');
               await page.getByRole('button',{name:'Dekryptera och granska'}).click();
               await page.getByText('Säkerhetskopian kan läsas',{exact:false}).waitFor({timeout:35000});
