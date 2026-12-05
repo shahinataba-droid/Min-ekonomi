@@ -52,7 +52,7 @@ jobs:
                 }));
                 return {name:m.name,display:m.display,start:new URL(m.start_url,url).pathname,sizes};
               });
-              assert.deepEqual(install,{name:'Min Ekonomi',display:'standalone',start:'/ekonomi-beta.html',sizes:['192x192','512x512']});
+              assert.deepEqual(install,{name:'Min Ekonomi 4',display:'standalone',start:'/ekonomi-beta.html',sizes:['192x192','512x512']});
               console.log('PASS home-screen install manifest, launch URL and icon dimensions');
               for(const label of ['Schema','Familj','Privat','Översikt']){
                 await nav.getByRole('button',{name:label,exact:true}).click();

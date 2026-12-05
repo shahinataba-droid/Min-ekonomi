@@ -1,7 +1,7 @@
 {
   "id": "./ekonomi-beta.html",
-  "name": "Min Ekonomi",
-  "short_name": "Min Ekonomi",
+  "name": "Min Ekonomi 4",
+  "short_name": "Min Ekonomi 4",
   "description": "Din lön, ditt skiftschema och din budget.",
   "start_url": "./ekonomi-beta.html",
   "scope": "./ekonomi-beta.html",
