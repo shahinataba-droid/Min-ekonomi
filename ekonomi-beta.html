@@ -1057,14 +1057,14 @@ async function driveUpload(text,password,automatic=false){
   const created=await (await driveRequest(DRIVE_UPLOAD+"?uploadType=multipart&fields=id,createdTime,name,size",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body},gen)).json();
   driveCheck(gen);if(!created.id)throw Error("Google bekräftade inte att filen sparades.");
   driveSession.last=Date.now();driveSession.lastState=text;driveSession.lastFileId=created.id;driveRememberSuccess();success=true;
-  try{await driveTrustAdvance(created.id);}catch{driveSetTrustHint(false);}
+  if(driveSession.auto&&driveTrustHint())try{await driveTrustAdvance(created.id);}catch{await driveTrustForget();}
   driveStatus("Krypterad kopia sparad på Google Drive.");
   try{await driveList(gen);}catch(e){if(gen===driveSession.gen){driveSession.listed=false;driveStatus("Kopian sparades, men listan kunde inte uppdateras. Uppdatera molnkopior före nästa manuella kopia.",true);}}
  }catch(e){if(gen===driveSession.gen)driveStatus("Molnbackup misslyckades: "+(e?.message||"okänt fel"),true);}
  finally{if(gen===driveSession.gen){driveSession.busy=false;if(success)driveSchedule();else if(driveSession.auto){driveSession.auto=false;driveSession.pass=null;}driveNotify();}}
  return success;
 }
-async function driveUnlockLatest(password,text,auto){
+async function driveUnlockLatest(password,text,auto,expectedId=null){
  const d=driveSession,gen=d.gen;
  if(d.busy||!driveConnected()||!d.listed||!d.files.length)return false;
  if(typeof password!=="string"||password.length<16){driveStatus("Ange lösenfrasen till den senaste molnkopian.",true);return false;}
@@ -1074,6 +1074,7 @@ async function driveUnlockLatest(password,text,auto){
   // Refresh list first so the check applies to the actual latest backup.
   await driveList(gen);const latest=d.files[0];
   if(!latest)throw Error("Ingen tidigare molnkopia finns. Skapa en första kopia i stället.");
+  if(expectedId&&latest.id!==expectedId)throw Error("En nyare molnkopia hittades. Kontrollera den manuellt först.");
   if(Number(latest.size)>BACKUP_LIMIT*2+4096)throw Error("Kopian är för stor.");
   const res=await driveRequest(DRIVE_ROOT+"/"+encodeURIComponent(latest.id)+"?alt=media",{},gen);
   const decoded=await decryptEconomyBackup(await res.text(),password);
@@ -1104,7 +1105,7 @@ async function driveResumeTrusted(state,gen){
   const rec=await driveTrustRead();driveCheck(gen);
   if(!rec||!d.files.length||d.files[0].id!==rec.id){driveStatus("Den senaste molnkopian skiljer sig från den här enhetens. Kontrollera kopian och aktivera backup manuellt för att undvika att fel ekonomi sparas.",true);return false;}
   const pass=await driveTrustPassword(rec);driveCheck(gen);
-  return await driveUnlockLatest(pass,driveStateText(state),true);
+  return await driveUnlockLatest(pass,driveStateText(state),true,rec.id);
  }catch(e){if(gen===d.gen)driveStatus("Kunde inte återuppta backup på betrodd enhet. Ange lösenfrasen manuellt.",true);return false;}
 }
 function DriveBackupPanel({state,aterstall}){
@@ -1155,11 +1156,13 @@ function DriveBackupPanel({state,aterstall}){
   let text;try{text=driveStateText(state);}catch{setLocalMsg("Kunde inte läsa aktuell ekonomi.");return;}
   if(!d.auto&&existing){
    if(!window.confirm("Använd den här enhetens ekonomi för nya molnkopior? Om det här är en ny mobil, kontrollera och återställ din tidigare kopia först. Äldre molnkopior raderas inte."))return;
+   if(driveTrustHint())await driveTrustForget();
    const ok=await driveUnlockLatest(pwd,text,auto);
    if(ok&&auto&&trustDevice&&gen===d.gen){try{await driveTrustSave(pwd,d.lastFileId);}catch{setLocalMsg("Backup är aktiv, men enheten kunde inte komma ihåg lösenfrasen.");}}
    if(ok&&mounted.current){setPassword("");setAgain("");setShowDrivePassword(false);}
    return;
   }
+  if(!d.auto&&driveTrustHint())await driveTrustForget();
   d.latest=text;
   const ok=await driveUpload(text,pwd,false);
   if(ok&&gen===d.gen&&auto){d.pass=pwd;d.auto=true;d.pending=d.latest||text;driveSchedule();driveStatus("Automatisk backup aktiv under den här sessionen. Kopian är sparad.");}
