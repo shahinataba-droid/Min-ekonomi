@@ -2,7 +2,7 @@
 <html lang="sv">
 <head>
 <meta charset="utf-8">
-<title>Min Ekonomi – Beta</title>
+<title>Min Ekonomi 4.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FBFAF8">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -1234,7 +1234,7 @@ function DriveBackupPanel({state,aterstall}){
    verified&&btn("Återställ hela appen från molnkopian",restore,true),
    btn("Avsluta kontroll",()=>{setSelected(null);setVerified(null);setPassword("");setShowDrivePassword(false);setLocalMsg("");})),
   localMsg&&h("p",{role:"status",style:{fontSize:13,lineHeight:1.5}},localMsg),
-  h("small",{style:{lineHeight:1.5,color:tema_js_1.C.sub}},"Molnkopior visas här, inte bland vanliga Drive-filer. Äldre kopior raderas inte automatiskt i denna beta. Behåll även en separat krypterad fil. Att ta bort appens data i Google Drive kan radera kopiorna."));
+  h("small",{style:{lineHeight:1.5,color:tema_js_1.C.sub}},"Molnkopior visas här, inte bland vanliga Drive-filer. Äldre kopior raderas inte automatiskt. Behåll även en separat krypterad fil. Att ta bort appens data i Google Drive kan radera kopiorna."));
 }
 
 function EncryptedBackupPanel({state,aterstall}){
@@ -1836,7 +1836,7 @@ function SettingsSheet({ state, setState, onClose, aterstall, initialSection }) 
       {id:"appearance",icon:"◐",title:"Utseende",sub:"Ljust, mörkt eller automatiskt",color:"var(--me-blue)",bg:"var(--me-blue-bg)",labels:["Utseende"]},
       {id:"backup",icon:"⇩",title:"Data och säkerhetskopior",sub:"Export, import och lokala kopior",color:"var(--me-blue)",bg:"var(--me-blue-bg)",labels:["Säkerhetskopia","Automatiska kopior"]},
       {id:"encrypted",icon:"♢",title:"Krypterad säkerhetskopia",sub:"Lösenordsskyddad fil för extern lagring",color:"var(--me-green)",bg:"var(--me-save-bg)",labels:[]},
-      {id:"drive",icon:"☁",title:"Google Drive",sub:"Krypterad molnbackup · beta",color:"var(--me-blue)",bg:"var(--me-blue-bg)",labels:[]},
+      {id:"drive",icon:"☁",title:"Google Drive",sub:"Krypterad molnbackup",color:"var(--me-blue)",bg:"var(--me-blue-bg)",labels:[]},
       {id:"history",icon:"↶",title:"Ändringshistorik",sub:"Se och återställ tidigare sparade versioner",color:"var(--me-violet)",bg:"var(--me-violet-bg)",labels:[]}
     ];
     const all=R.Children.toArray(sheet.props.children);
@@ -8009,7 +8009,7 @@ function SkuldSheet({ item, monthKey, monthLabel, onClose, onSave, onRemove }) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BUILD_ID = void 0;
-exports.BUILD_ID = "4.0-rc5-quick-reconnect";
+exports.BUILD_ID = "4.0.0";
 
 }};const cache={};function load(id){if(id==='react')return vv.default;if(id==='react-dom/client')return yv;if(id==='lucide-react')return load('icons.jsx');if(cache[id])return cache[id].exports;if(!modules[id])throw Error('Module not found '+id);const m=cache[id]={exports:{}};modules[id](m,m.exports,s=>{if(!s.startsWith('.'))return load(s);const bits=id.split('/');bits.pop();for(const p of s.split('/')){if(p==='..')bits.pop();else if(p!=='.')bits.push(p);}return load(bits.join('/'));});return m.exports;}
 load('entry.jsx');})();
