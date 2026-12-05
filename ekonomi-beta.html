@@ -2,7 +2,7 @@
 <html lang="sv">
 <head>
 <meta charset="utf-8">
-<title>Min Ekonomi – Wrapped Beta</title>
+<title>Min Ekonomi – Design 3.0 Beta</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <meta name="theme-color" content="#FBFAF8">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -393,6 +393,7 @@ function MinEkonomi() {
         document.body.style.background = tema_js_1.C.bg;
         document.documentElement.style.colorScheme = morkt ? "dark" : "light";
         document.documentElement.style.setProperty("--me-press", tema_js_1.C.press);
+        document.documentElement.dataset.meTheme=morkt?"dark":"light";
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta)
             meta.setAttribute("content", tema_js_1.C.bg);
@@ -454,10 +455,10 @@ function MinEkonomi() {
         { id: "family", label: "Familj", icon: lucide_react_1.Users },
         { id: "private", label: "Privat", icon: lucide_react_1.Wallet },
     ];
-    return (react_1.default.createElement("div", { style: { fontFamily: tema_js_1.FONT, background: tema_js_1.C.bg, minHeight: "100vh", color: tema_js_1.C.text } },
+    return (react_1.default.createElement("div", { className:"me-app", style: { fontFamily: tema_js_1.FONT, background: tema_js_1.C.bg, minHeight: "100vh", color: tema_js_1.C.text } },
         react_1.default.createElement(byggstenar_jsx_1.GlobalStyle, null),
-        react_1.default.createElement("div", { style: { maxWidth: bred ? 1040 : 480, margin: "0 auto", padding: bred ? "0 24px 96px" : "0 14px 96px", position: "relative" } },
-            react_1.default.createElement("div", { style: { position: "absolute", top: 18, right: 14, zIndex: 5 } },
+        react_1.default.createElement("div", { style: { maxWidth: bred ? 1040 : 480, margin: "0 auto", padding: bred ? "0 26px 116px" : "0 16px 116px", position: "relative" } },
+            react_1.default.createElement("div", { style: { position: "absolute", top: 28, right: 16, zIndex: 5 } },
                 react_1.default.createElement(byggstenar_jsx_1.IconBtn, { icon: lucide_react_1.Settings, onClick: () => setShowSettings(true), label: "Inst\u00E4llningar" })),
             react_1.default.createElement("div", { key: tab, className: "me-view" },
                 tab === "overview" && (react_1.default.createElement(oversikt_jsx_1.OverviewTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView, monthCalc: monthCalc, familyTotal: familyTotal, privateTotal: privateTotal })),
@@ -466,7 +467,7 @@ function MinEkonomi() {
                 tab === "private" && react_1.default.createElement(privat_jsx_1.PrivateTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView })),
             nyVersion && react_1.default.createElement(byggstenar_jsx_1.AngraRad, { text: "En ny version finns", knapp: "Ladda om", onAngra: () => window.location.reload() }),
             saveError && (react_1.default.createElement("div", { style: { marginTop: 14, fontSize: 12, color: tema_js_1.C.red, textAlign: "center" } }, "Kunde inte spara \u00E4ndringen. Kontrollera anslutningen."))),
-        react_1.default.createElement("div", { className: "me-flikrad", style: {
+        react_1.default.createElement("div", { className: "me-flikrad", role:"navigation", "aria-label":"Huvudmeny", style: {
                 position: "fixed",
                 bottom: 0,
                 left: 0,
@@ -481,7 +482,7 @@ function MinEkonomi() {
             react_1.default.createElement("div", { style: { maxWidth: bred ? 560 : 480, margin: "0 auto", display: "flex", justifyContent: "space-around" } }, TABS.map((t) => {
                 const Icon = t.icon;
                 const active = tab === t.id;
-                return (react_1.default.createElement("button", { key: t.id, onClick: () => setTab(t.id), style: {
+                return (react_1.default.createElement("button", { key: t.id, className:"me-nav-item", "aria-current":active?"page":undefined, onClick: () => setTab(t.id), style: {
                         border: "none",
                         background: "none",
                         display: "flex",
@@ -713,7 +714,7 @@ function FamilyShareCard({ items, monthKey, monthLabel, lindaValue }) {
                 "Inga utgifter f\u00F6r ",
                 monthLabel.toLowerCase(),
                 "."))),
-        react_1.default.createElement("div", { style: { background: tema_js_1.C.hero, color: tema_js_1.C.onHero, borderRadius: 12, padding: 16, marginTop: tema_js_1.S.lg } },
+        react_1.default.createElement("div", { style: { background: "linear-gradient(145deg,#193129,#13221d)", color: tema_js_1.C.onHero, borderRadius: 19, padding: 16, marginTop: tema_js_1.S.lg } },
             react_1.default.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
                 react_1.default.createElement("span", { style: { fontSize: 13, opacity: 0.6 } }, "Linda betalar"),
                 react_1.default.createElement("span", { style: { fontFamily: tema_js_1.FONT_SERIF, fontSize: 21, fontVariantNumeric: "tabular-nums" } }, (0, hjalpare_js_1.fmt)(lindaValue))),
@@ -1532,9 +1533,9 @@ const byggstenar_jsx_1 = require("../ui/byggstenar.jsx");
 function WalletCard({ year, month, onNav, onToday, bruttolon, netto, ob, overtid, fastLon, rorligLabel, facit, motPrognos, onDetails }) {
     const nowD = new Date();
     const isNow = year === nowD.getFullYear() && month === nowD.getMonth();
-    return (react_1.default.createElement("div", { style: {
-            borderRadius: 14,
-            padding: 20,
+    return (react_1.default.createElement("div", { className:"me-wallet", style: {
+            borderRadius: 25,
+            padding: 21,
             background: tema_js_1.C.hero,
             color: tema_js_1.C.onHero,
             border: tema_js_1.THEME_DARK ? `1px solid ${tema_js_1.C.hair}` : "none",
@@ -1565,10 +1566,12 @@ function WalletCard({ year, month, onNav, onToday, bruttolon, netto, ob, overtid
                     react_1.default.createElement(lucide_react_1.ChevronLeft, { size: 15, style: { margin: "0 auto" } })),
                 react_1.default.createElement("button", { onClick: () => onNav(1), "aria-label": "N\u00E4sta m\u00E5nad", style: { border: "none", background: "rgba(255,255,255,0.12)", width: 28, height: 28, borderRadius: 8, color: "#fff", cursor: "pointer" } },
                     react_1.default.createElement(lucide_react_1.ChevronRight, { size: 15, style: { margin: "0 auto" } })))),
-        react_1.default.createElement("button", { onClick: onDetails, "aria-label": "Visa l\u00F6neber\u00E4kning och avst\u00E4mning", style: { ...tema_js_1.T.amount, color: tema_js_1.C.onHero, background: "none", border: 0, padding: 0, textAlign: "left", cursor: "pointer", fontSize: 40, letterSpacing: -1, marginTop: 6 } }, (0, hjalpare_js_1.fmt)(netto)),
+        react_1.default.createElement("button", { className:"me-wallet-amount", onClick: onDetails, "aria-label": "Visa l\u00F6neber\u00E4kning och avst\u00E4mning", style: { ...tema_js_1.T.amount, color: tema_js_1.C.onHero, background: "none", border: 0, padding: 0, textAlign: "left", cursor: "pointer", fontSize: "clamp(35px, 10.4vw, 48px)", letterSpacing: -1.7, marginTop: 14 } }, react_1.default.createElement("span",{key:year+"-"+month+"-"+netto,className:"me-amount-enter"},(0, hjalpare_js_1.fmt)(netto))),
         react_1.default.createElement("div", { style: { fontSize: 13, color: "rgba(255,255,255,0.55)", marginTop: 2 } },
             "Bruttol\u00F6n ",
             (0, hjalpare_js_1.fmt)(bruttolon)),
+        react_1.default.createElement("div",{className:"me-wallet-status"},react_1.default.createElement("span",{className:"me-status-dot",style:{background:facit?"#a4d5b0":"#dfaf79"}}),facit?"Enligt lönespecifikation":"Beräknad lön"),
+        !facit && fastLon>=0 && ob>=0 && overtid>=0 && fastLon+ob+overtid>0 && react_1.default.createElement("div",{className:"me-pay-mix",role:"img","aria-label":"Fördelning mellan fast lön, OB och övertid, exklusive andra löneposter"},[{n:fastLon,c:"#dcc9b3"},{n:ob,c:"#efad68"},{n:overtid,c:"#bba1eb"}].filter(x=>x.n>0).map((x,i)=>react_1.default.createElement("span",{key:i,style:{flex:x.n,background:x.c}}))),
         facit ? (react_1.default.createElement("div", { style: { display: "flex", gap: 14, marginTop: 14, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,0.13)" } },
             react_1.default.createElement("div", { style: { flex: 1 } },
                 react_1.default.createElement("div", { style: { fontSize: 9.5, color: "rgba(255,255,255,0.5)", fontWeight: 600, letterSpacing: 1.2 } }, "ENLIGT L\u00D6NESPEC"),
@@ -1917,6 +1920,8 @@ function HeatCalendar({ state, year, month, fastLon }) {
     const days = (0, react_1.useMemo)(() => (0, prognos_js_1.monthDayValues)(state, year, month, fastLon), 
     // Förskjuts cykeln ändras vilka pass som ligger var, fast overrides är orörda.
     [state.overrides, state.overtimeEntries, state.settings.cykelOffset, state.settings.avtal, year, month, fastLon]);
+    const [selected,setSelected]=(0,react_1.useState)(null);
+    const chosen=selected?.year===year&&selected?.month===month?days.find(o=>o.d===selected.day):null;
     const max = Math.max(1, ...days.map((o) => o.kr));
     const best = days.reduce((a, b) => (b.kr > a.kr ? b : a), days[0] || { kr: 0 });
     const totalOb = days.reduce((a, b) => a + b.ob, 0);
@@ -1949,11 +1954,11 @@ function HeatCalendar({ state, year, month, fastLon }) {
                         : tema_js_1.C.heatEmpty;
                 const morkText = !tema_js_1.THEME_DARK || t > 0.5;
                 const glod = tema_js_1.THEME_DARK && o.kr > 0 ? `0 0 ${4 + 12 * t}px hsla(32, 95%, 55%, ${0.12 + 0.38 * t})` : "none";
-                return (react_1.default.createElement("div", { key: o.d, style: {
+                return (react_1.default.createElement("button", { key: o.d, className:"me-heat-cell", type:"button", "aria-pressed":chosen?.d===o.d, "aria-label":o.d+" "+hjalpare_js_1.MONTHS[month]+": "+(0,hjalpare_js_1.fmt)(o.kr)+" i OB och övertid", onClick:()=>setSelected({year,month,day:o.d}), style: { border:0,padding:0,cursor:"pointer",
                         aspectRatio: "1",
-                        borderRadius: 8,
+                        borderRadius: 10,
                         background: bg,
-                        boxShadow: glod,
+                        boxShadow: chosen?.d===o.d?`0 0 0 2px ${tema_js_1.C.ink},${glod==="none"?"0 0 0 transparent":glod}`:glod,
                         display: "flex",
                         flexDirection: "column",
                         alignItems: "center",
@@ -1974,6 +1979,7 @@ function HeatCalendar({ state, year, month, fastLon }) {
                             fontWeight: o.kr > 0 ? 700 : 400 } }, o.d),
                     o.kr > 0 && (react_1.default.createElement("span", { style: { fontSize: 10, lineHeight: 1.1, marginTop: 2, fontWeight: 700, color: morkText ? "rgba(30,16,4,.85)" : tema_js_1.C.text, fontVariantNumeric: "tabular-nums" } }, Math.round(o.kr)))));
             })),
+        react_1.default.createElement("div",{className:"me-heat-detail","aria-live":"polite"},chosen?react_1.default.createElement(react_1.default.Fragment,null,react_1.default.createElement("strong",null,chosen.d+" "+hjalpare_js_1.MONTHS[month].toLowerCase()),react_1.default.createElement("span",null,"OB "+(0,hjalpare_js_1.fmt)(chosen.ob)+" · Övertid "+(0,hjalpare_js_1.fmt)(chosen.ot))):"Tryck på en dag för att se beloppen."),
         react_1.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 7, marginTop: tema_js_1.S.md } },
             react_1.default.createElement("span", { style: { fontSize: 10, color: tema_js_1.C.sub } }, "Ledig"),
             react_1.default.createElement("div", { style: { flex: 1, height: 4, borderRadius: 2,
@@ -2201,9 +2207,9 @@ function OverviewTab({ state, setState, viewY, viewM, setView, monthCalc, family
                     }, onToday: () => { const n = new Date(); setView(n.getFullYear(), n.getMonth()); }, bruttolon: bruttolon, netto: netto, ob: obKr, overtid: overtidKr, fastLon: (0, lonebas_js_1.fastLonForMonth)(settings, viewY, viewM), facit: facit, motPrognos: motPrognos, onDetails: () => setNyhet("lon"), rorligLabel: monthCalc.rorligFranManad !== undefined && monthCalc.rorligFranManad !== viewM
                         ? hjalpare_js_1.MONTHS[monthCalc.rorligFranManad].slice(0, 3).toLowerCase()
                         : "" }),
-                react_1.default.createElement("div", { style: { display: "flex", gap: 8, marginTop: 10, marginBottom: 10 } },
-                    react_1.default.createElement("button", { className: "me-new-action", style: { flex: 1, border: `1px solid ${tema_js_1.C.hair}`, borderRadius: 12, padding: "11px 6px", background: tema_js_1.C.card, color: tema_js_1.C.text, fontSize: 12, fontWeight: 700 }, onClick: () => setNyhet("lon") }, "L\u00F6neavst\u00E4mning \u2197"),
-                    react_1.default.createElement("button", { className: "me-new-action", style: { flex: 1, border: `1px solid ${tema_js_1.C.hair}`, borderRadius: 12, padding: "11px 6px", background: tema_js_1.C.card, color: tema_js_1.C.text, fontSize: 12, fontWeight: 700 }, onClick: () => setNyhet("wrapped") }, "Ekonomi Wrapped \u2726")),
+                react_1.default.createElement("div", { className:"me-quick-grid" },
+                    [{id:"lon",icon:"↗",title:"Löneavstämning",sub:"Kontrollera din lön"},{id:"wrapped",icon:"✦",title:"Ekonomi Wrapped",sub:"Ditt år i siffror"}].map(a=>react_1.default.createElement("button",{key:a.id,className:"me-new-action me-quick "+a.id,onClick:()=>setNyhet(a.id)},react_1.default.createElement("span",{className:"me-quick-icon","aria-hidden":true},a.icon),react_1.default.createElement("strong",null,a.title),react_1.default.createElement("small",null,a.sub)))),
+
                 nyhet === "lon" && react_1.default.createElement(nyheter_jsx_1.LoneAvstamningSheet, { key: currentMonthKey, state: state, setState: setState, year: viewY, month: viewM, onClose: () => setNyhet(null) }),
                 nyhet === "wrapped" && react_1.default.createElement(nyheter_jsx_1.WrappedSheet, { state: state, year: viewY, onClose: () => setNyhet(null) }),
                 react_1.default.createElement(HeatCalendar, { state: state, year: viewY, month: viewM, fastLon: (0, lonebas_js_1.fastLonForMonth)(settings, viewY, viewM) }),
@@ -2664,7 +2670,7 @@ function ScheduleCalendar({ days, overrides, valdKey, idagKey, otByDate, onValj,
                 const andrad = Object.prototype.hasOwnProperty.call(overrides, key) && overrides[key] !== undefined;
                 const vald = key === valdKey;
                 const idag = key === idagKey;
-                return (react_1.default.createElement("button", { key: key, onClick: () => onValj(key), "aria-label": `${d.getUTCDate()} ${aktiv ? exports.SHIFT_CODE[sh] || "" : "ledig"}`, style: {
+                return (react_1.default.createElement("button", { key: key, className:"me-shift-cell", "aria-pressed":vald, onClick: () => onValj(key), "aria-label": `${d.getUTCDate()} ${aktiv ? exports.SHIFT_CODE[sh] || "" : "ledig"}`, style: {
                         position: "relative",
                         height: 52,
                         border: "none",
@@ -5395,17 +5401,17 @@ function GlobalStyle() {
     return null;
 }
 function Card({ children, style, onClick }) {
-    return (react_1.default.createElement("div", { onClick: onClick, style: {
+    return (react_1.default.createElement("div", { className: "me-card"+(style?.background===tema_js_1.C.hero?" me-card-hero":""), onClick: onClick, style: {
             background: tema_js_1.C.card,
-            borderRadius: 14,
+            borderRadius: 21,
             padding: tema_js_1.S.lg,
             border: `1px solid ${tema_js_1.C.hair}`,
-            boxShadow: "0 1px 2px rgba(22,21,15,0.03)",
+            boxShadow: tema_js_1.THEME_DARK ? "0 6px 20px #0002" : "0 5px 18px #3b2b1510",
             ...style,
         } }, children));
 }
 function SectionLabel({ children, right }) {
-    return (react_1.default.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", margin: "22px 4px 10px" } },
+    return (react_1.default.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", margin: "26px 4px 12px" } },
         react_1.default.createElement("div", { style: { ...tema_js_1.T.label, color: tema_js_1.C.faint } }, children),
         right));
 }
@@ -5436,9 +5442,10 @@ function Hopfalld({ rubrik, under, children }) {
         oppen && react_1.default.createElement("div", { style: { marginTop: 10 } }, children)));
 }
 function BigTitle({ children, sub }) {
-    return (react_1.default.createElement("div", { style: { padding: "18px 4px 4px" } },
+    return (react_1.default.createElement("div", { className:"me-page-title", style: { padding: "24px 4px 10px" } },
+        react_1.default.createElement("div", { className:"me-eyebrow" }, "MIN EKONOMI"),
         react_1.default.createElement("div", { style: { ...tema_js_1.T.display, color: tema_js_1.C.text } }, children),
-        sub && react_1.default.createElement("div", { style: { ...tema_js_1.T.small, color: tema_js_1.C.sub, marginTop: 4, maxWidth: 330 } }, sub)));
+        sub && react_1.default.createElement("div", { style: { ...tema_js_1.T.small, color: tema_js_1.C.sub, marginTop: 4, maxWidth: 300 } }, sub)));
 }
 function Row({ label, value, sub, onClick, valueColor }) {
     return (react_1.default.createElement("div", { onClick: onClick, style: {
@@ -5455,7 +5462,7 @@ function Row({ label, value, sub, onClick, valueColor }) {
         react_1.default.createElement("div", { style: { fontSize: 15.5, fontWeight: 600, color: valueColor || tema_js_1.C.text, fontVariantNumeric: "tabular-nums" } }, value)));
 }
 function StatChip({ label, value, color }) {
-    return (react_1.default.createElement("div", { style: { flex: 1, minWidth: 0, background: tema_js_1.C.card, border: `1px solid ${tema_js_1.C.hair}`, borderRadius: 12, padding: "11px 12px" } },
+    return (react_1.default.createElement("div", { style: { flex: 1, minWidth: 0, background: tema_js_1.C.card, border: `1px solid ${tema_js_1.C.hair}`, borderRadius: 16, padding: "12px 10px" } },
         react_1.default.createElement("div", { style: { ...tema_js_1.T.label, color: tema_js_1.C.faint, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, label),
         react_1.default.createElement("div", { style: { fontFamily: tema_js_1.FONT_SERIF, fontSize: 19, color: color || tema_js_1.C.text, marginTop: 4, letterSpacing: -0.3, fontVariantNumeric: "tabular-nums" } }, value)));
 }
@@ -5466,9 +5473,9 @@ function IconBtn({ icon: Icon, onClick, active, label }) {
             border: "none",
             background: active ? tema_js_1.C.text : tema_js_1.C.fill,
             color: active ? tema_js_1.C.onInk : tema_js_1.C.text,
-            width: 34,
-            height: 34,
-            borderRadius: 10,
+            width: 40,
+            height: 40,
+            borderRadius: 14,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -5608,9 +5615,11 @@ function Sheet({ title, onClose, children }) {
                 // På en bred skärm blir arket ett ark, inte en vägg.
                 maxWidth: 560,
                 margin: "0 auto",
-                borderRadius: "24px 24px 0 0",
+                borderRadius: "30px 30px 0 0",
                 padding: "10px 18px 26px",
-                maxHeight: "80vh",
+                maxHeight: "88dvh",
+                 boxSizing:"border-box",
+                 paddingBottom:"calc(26px + env(safe-area-inset-bottom))",
                 overflowY: "auto",
             } },
             react_1.default.createElement("div", { style: { width: 36, height: 4, background: tema_js_1.C.faint, borderRadius: 2, margin: "6px auto 14px" } }),
@@ -6409,8 +6418,8 @@ exports.darkChip = darkChip;
 // tillbaka utom det som tjänar pengar — värmekalenderns rutor, som glöder i
 // samma bärnsten som natriumlamporna på en industri.
 exports.LIGHT = {
-    bg: "#FBFAF8", card: "#FFFFFF", ink: "#16150F", text: "#16150F", sub: "#7A756C", faint: "#B5B0A5",
-    divider: "#E6E2DA", hair: "#EFEBE3", blue: "#1F6FEB", green: "#2E7D52", orange: "#C8722C",
+    bg: "#F6F3EE", card: "#FFFEFC", ink: "#25221F", text: "#25221F", sub: "#71685E", faint: "#786F65",
+    divider: "#E5DED4", hair: "#EAE4DB", blue: "#245CA8", green: "#286D4D", orange: "#9B571D",
     red: "#B23A2F", purple: "#6D4AC4", ink900: "#16150F", warm: "#FFF3E2",
     fill: "#EFEFF1", input: "#FAFAFA", hero: "#16150F", onHero: "#FBFAF8", onInk: "#FFFFFF",
     warmSoft: "#FFF8EE", greenSoft: "#E8F3EC", redSoft: "#FBECEA", purpleSoft: "#F1E8FB",
@@ -6418,14 +6427,14 @@ exports.LIGHT = {
     primaryBg: "#16150F", onPrimary: "#FFFFFF", primaryEdge: "transparent",
 };
 exports.DARK = {
-    bg: "#17130F", card: "#211C17", ink: "#F2ECE3", text: "#F2ECE3", sub: "#A89E91", faint: "#847A6E",
-    divider: "#3A332B", hair: "#2C2620", blue: "#7FB0FF", green: "#79C99A", orange: "#F0A04B",
+    bg: "#13120F", card: "#201E1A", ink: "#F4EEE5", text: "#F4EEE5", sub: "#B7ADA0", faint: "#A2988A",
+    divider: "#3D362D", hair: "#322D26", blue: "#9ABCF4", green: "#9FD4AD", orange: "#EDB478",
     red: "#F08A7E", purple: "#B9A2FF", ink900: "#F2ECE3", warm: "#2C2218",
     fill: "#2B251F", input: "#1C1814", hero: "#0E0C0A", onHero: "#F2ECE3", onInk: "#17130F",
     warmSoft: "#2A2016", greenSoft: "#1C2C22", redSoft: "#3A221F", purpleSoft: "#2A2340",
     heatEmpty: "#1D1915", heatWorked: "#28221C", press: "#2A241E",
     // Primärknappar glöder svagt i bärnsten i stället för att vara en ljus balk.
-    primaryBg: "#3B2C1B", onPrimary: "#F0B46A", primaryEdge: "#5A4128",
+    primaryBg: "#DDB17C", onPrimary: "#21170D", primaryEdge: "#E7BC89",
 };
 // Komponenterna läser färgerna ur C vid varje rendering, så att byta
 // innehållet i C räcker för att byta tema.
@@ -6473,7 +6482,7 @@ exports.FONT_SERIF = "'Iowan Old Style', 'Palatino Linotype', Palatino, 'Noto Se
 // sätts i serif. Regeln är en: ett korts viktigaste belopp i serif, allt
 // annat i sans. Det gäller också de svarta korten överst på varje flik.
 exports.T = {
-    display: { fontSize: 30, fontWeight: 400, letterSpacing: -0.4, lineHeight: 1.12 },
+    display: { fontSize: 34, fontWeight: 550, letterSpacing: -1.3, lineHeight: 1.1 },
     amount: { fontFamily: exports.FONT_SERIF, fontSize: 32, fontWeight: 400, letterSpacing: -0.8, fontVariantNumeric: "tabular-nums" },
     title: { fontSize: 20, fontWeight: 700, letterSpacing: -0.3 },
     body: { fontSize: 15, fontWeight: 450, letterSpacing: -0.1 },
@@ -6505,6 +6514,39 @@ exports.shiftStyle = shiftStyle;
 // Global CSS injiceras en gång. Rörelsen är kort och funktionell: den bekräftar
 // tryck och förklarar var ark kommer ifrån, utan att fördröja något.
 exports.GLOBAL_CSS = `
+/* Design 3.0: UI only */
+:root[data-me-theme=light] { --me-surface:#fffefc; --me-line:#e5ded4; --me-muted:#71685e; --me-gold:#9b571d; --me-gold-soft:#fff2df; --me-violet:#6946a6; --me-violet-soft:#eee7fa; }
+:root[data-me-theme=dark] { --me-surface:#201e1a; --me-line:#3d362d; --me-muted:#b7ada0; --me-gold:#edb478; --me-gold-soft:#34281b; --me-violet:#c4acef; --me-violet-soft:#2a2339; }
+.me-app { background-image:radial-gradient(ellipse at 92% 0%,rgba(195,151,98,.07),transparent 380px) !important; }
+.me-app button:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+.me-eyebrow {color:var(--me-gold);font-size:10px;font-weight:750;letter-spacing:2.1px;margin-bottom:9px;}
+.me-wallet {background:radial-gradient(ellipse at 90% 0%,#6e492b66,transparent 58%),linear-gradient(145deg,#2c251d,#151411 85%) !important;color:#f8efe2 !important;box-shadow:0 12px 28px #0003;border:1px solid #73543865 !important;}
+.me-wallet-amount {color:#f8efe2 !important;max-width:100%;overflow-wrap:anywhere;line-height:1.16;}
+.me-wallet-status {display:inline-flex;align-items:center;gap:6px;color:#dacbb8;font-size:11px;padding:6px 9px;border:1px solid #ad8b633d;border-radius:20px;margin-top:12px;}
+.me-status-dot {width:6px;height:6px;flex-shrink:0;border-radius:50%;}
+.me-pay-mix {display:flex;gap:3px;height:6px;border-radius:10px;overflow:hidden;margin-top:16px;}
+.me-pay-mix span {border-radius:8px;transform-origin:left;animation:me-mix-grow .6s cubic-bezier(.2,.8,.2,1) both;}
+.me-quick-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0;}
+.me-quick {text-align:left;color:inherit;background:var(--me-surface);border:1px solid var(--me-line);border-radius:20px;padding:14px;cursor:pointer;min-width:0;display:grid;gap:5px;}
+.me-quick strong {font-size:13px;font-weight:750;overflow-wrap:anywhere;}
+.me-quick small {font-size:11px;color:var(--me-muted);line-height:1.4;}
+.me-quick-icon {display:grid;place-items:center;width:34px;height:34px;border-radius:12px;background:var(--me-gold-soft);color:var(--me-gold);font-size:20px;margin-bottom:4px;}
+.me-quick.wrapped .me-quick-icon {background:var(--me-violet-soft);color:var(--me-violet);}
+.me-card-hero {background:radial-gradient(ellipse at 92% 0%,#59432d88,transparent 65%),linear-gradient(145deg,#29251e,#151411) !important;color:#f8efe2 !important;border-color:#73543865 !important;}
+.me-heat-detail {display:flex;flex-direction:column;gap:4px;min-height:33px;padding:10px 11px;margin-top:10px;border-radius:12px;background:var(--me-gold-soft);color:var(--me-muted);font-size:12px;line-height:1.4;}
+.me-heat-detail strong {color:var(--me-gold);}
+.me-heat-cell,.me-shift-cell {transition:transform 150ms ease,box-shadow 180ms ease,background-color 180ms ease;}
+.me-flikrad {bottom:calc(8px + env(safe-area-inset-bottom)) !important;left:12px !important;right:12px !important;z-index:30;max-width:560px;margin:0 auto;border-radius:24px;border:1px solid var(--me-line) !important;padding:6px !important;box-shadow:0 12px 40px #0003;}
+.me-nav-item {flex:1;min-width:0;border-radius:18px;padding:8px 2px 7px !important;transition:background-color .2s ease,color .2s ease,transform .15s ease;}
+.me-nav-item[aria-current=page] {background:var(--me-gold-soft) !important;color:var(--me-gold) !important;}
+.me-nav-item[aria-current=page] svg {animation:me-nav-in .24s ease-out;}
+.me-amount-enter {display:inline-block;animation:me-amount-in .38s cubic-bezier(.2,.8,.2,1) both;}
+.me-sheet {box-shadow:0 -16px 60px #0003;}
+@keyframes me-mix-grow {from{transform:scaleX(.05);opacity:.2;}to{transform:scaleX(1);opacity:1;}}
+@keyframes me-nav-in {from{transform:translateY(3px);opacity:.5;}to{transform:none;opacity:1;}}
+@keyframes me-amount-in {from{transform:translateY(5px);opacity:.3;}to{transform:none;opacity:1;}}
+@media(prefers-reduced-motion:reduce){.me-pay-mix span,.me-amount-enter,.me-nav-item[aria-current=page] svg{animation:none}.me-nav-item,.me-heat-cell,.me-shift-cell{transition:none}}
+
 @keyframes me-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @keyframes me-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes me-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
