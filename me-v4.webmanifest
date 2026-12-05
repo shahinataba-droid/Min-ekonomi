@@ -1,0 +1,26 @@
+{
+  "id": "./ekonomi-beta.html",
+  "name": "Min Ekonomi",
+  "short_name": "Min Ekonomi",
+  "description": "Din lön, ditt skiftschema och din budget.",
+  "start_url": "./ekonomi-beta.html",
+  "scope": "./ekonomi-beta.html",
+  "display": "standalone",
+  "background_color": "#FBFAF8",
+  "theme_color": "#17130F",
+  "lang": "sv",
+  "icons": [
+    {
+      "src": "me-v4-icon-192.webp",
+      "sizes": "192x192",
+      "type": "image/webp",
+      "purpose": "any"
+    },
+    {
+      "src": "me-v4-icon-512.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any"
+    }
+  ]
+}

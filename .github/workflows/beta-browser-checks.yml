@@ -43,6 +43,17 @@ jobs:
               const nav=page.getByRole('navigation',{name:'Huvudmeny'});
               await nav.waitFor();
               assert.equal(await page.title(),'Min Ekonomi 4.0');
+              const install=await page.evaluate(async()=>{
+                const url=document.querySelector('link[rel=manifest]').href;
+                const m=await (await fetch(url)).json();
+                const sizes=await Promise.all(m.icons.map(async icon=>{
+                  const image=new Image();image.src=new URL(icon.src,url).href;await image.decode();
+                  return image.naturalWidth+'x'+image.naturalHeight;
+                }));
+                return {name:m.name,display:m.display,start:new URL(m.start_url,url).pathname,sizes};
+              });
+              assert.deepEqual(install,{name:'Min Ekonomi',display:'standalone',start:'/ekonomi-beta.html',sizes:['192x192','512x512']});
+              console.log('PASS home-screen install manifest, launch URL and icon dimensions');
               for(const label of ['Schema','Familj','Privat','Översikt']){
                 await nav.getByRole('button',{name:label,exact:true}).click();
                 await page.waitForTimeout(250);
