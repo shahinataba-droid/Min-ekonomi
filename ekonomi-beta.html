@@ -493,7 +493,7 @@ function MinEkonomi() {
             react_1.default.createElement("div", { style: { position: "absolute", top: 28, right: 16, zIndex: 5 } },
                 react_1.default.createElement(byggstenar_jsx_1.IconBtn, { icon: lucide_react_1.Settings, onClick: () => {setSettingsStart(null);setShowSettings(true);}, label: "Inst\u00E4llningar" })),
             react_1.default.createElement("div", { key: tab, className: "me-view" },
-                tab === "overview" && (react_1.default.createElement(oversikt_jsx_1.OverviewTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView, monthCalc: monthCalc, familyTotal: familyTotal, privateTotal: privateTotal, aterstall:ersattData, driveBadge:react_1.default.createElement(installningar_jsx_1.DriveStatusBadge,{onOpen:()=>{setSettingsStart("drive");setShowSettings(true);}}) })),
+                tab === "overview" && (react_1.default.createElement(oversikt_jsx_1.OverviewTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView, monthCalc: monthCalc, familyTotal: familyTotal, privateTotal: privateTotal, aterstall:ersattData, driveBadge:react_1.default.createElement(installningar_jsx_1.DriveStatusBadge,{state,onOpen:()=>{setSettingsStart("drive");setShowSettings(true);}}) })),
                 tab === "schedule" && (react_1.default.createElement(schema_jsx_1.ScheduleTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView, monthCalc: monthCalc })),
                 tab === "family" && react_1.default.createElement(familj_jsx_1.FamilyTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView }),
                 tab === "private" && react_1.default.createElement(privat_jsx_1.PrivateTab, { state: state, setState: setState, viewY: viewY, viewM: viewM, setView: setView })),
@@ -982,7 +982,8 @@ function driveTick(){if(driveSession.token&&!driveConnected())driveDisconnect("G
 function driveBadgeData(){
  const d=driveSession,connected=driveConnected(),pending=!!(d.auto&&d.pending&&d.pending!==d.lastState);
  if(d.busy&&connected)return {label:"Molnbackup pågår",detail:"Google Drive",tone:"neutral"};
- if(!connected&&driveTrustHint())return {label:"Återanslut molnbackup",detail:"Betrodd enhet · anslut Google för att fortsätta",tone:"warning"};
+ if(!connected&&d.busy)return {label:"Ansluter till Google Drive",detail:"Godkänn i Google-fönstret om det visas",tone:"neutral"};
+ if(!connected&&driveTrustHint())return {label:"Återanslut molnbackup",detail:d.error?"Tryck för att försöka igen · Google Drive":"Betrodd enhet · tryck för att fortsätta",tone:"warning"};
  if(!connected&&d.lastLocal)return {label:"Molnbackup pausad",detail:"Anslut igen · senaste lokala bekräftelse "+new Date(d.lastLocal).toLocaleString("sv-SE",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}),tone:"warning"};
  if(!connected)return null;
  if(d.error)return {label:"Kontrollera molnbackup",detail:"Öppna Google Drive för information",tone:"warning"};
@@ -990,12 +991,14 @@ function driveBadgeData(){
  if(pending)return {label:"Ändringar väntar på molnbackup",detail:"Automatisk backup aktiv",tone:"neutral"};
  return {label:"Molnbackup aktiv",detail:d.last?"Sparad "+new Date(d.last).toLocaleTimeString("sv-SE",{hour:"2-digit",minute:"2-digit"}):"Automatisk backup aktiv",tone:"good"};
 }
-exports.DriveStatusBadge=function DriveStatusBadge({onOpen}){
- const R=react_1.default,h=R.createElement;const [,render]=R.useState(0);
+exports.DriveStatusBadge=function DriveStatusBadge({onOpen,state}){
+ const R=react_1.default,h=R.createElement;const [,render]=R.useState(0);const stateRef=R.useRef(state);stateRef.current=state;
+ const trusted=driveTrustHint();
+ R.useEffect(()=>{if(!trusted||driveConnected()||window.google?.accounts?.oauth2)return;let script=document.getElementById("me-google-gis");if(!script){script=document.createElement("script");script.id="me-google-gis";script.src="https://accounts.google.com/gsi/client";script.async=true;document.head.appendChild(script);}},[trusted]);
  R.useEffect(()=>{const update=()=>render(x=>x+1);driveSession.subscribers.add(update);const wake=()=>{driveTick();update();};document.addEventListener("visibilitychange",wake);window.addEventListener("focus",wake);return()=>{driveSession.subscribers.delete(update);document.removeEventListener("visibilitychange",wake);window.removeEventListener("focus",wake);};},[]);
  const data=driveBadgeData();if(!data)return null;
  const color=data.tone==="good"?"var(--me-green)":data.tone==="warning"?"var(--me-gold)":tema_js_1.C.sub;
- return h("button",{type:"button",onClick:onOpen,style:{display:"flex",alignItems:"center",gap:9,width:"100%",padding:"10px 12px",margin:"0 0 12px",background:tema_js_1.C.card,border:"1px solid "+tema_js_1.C.divider,borderRadius:14,textAlign:"left",color:tema_js_1.C.text}},h("span",{style:{fontSize:18,color},"aria-hidden":true},data.tone==="good"?"✓":"☁"),h("span",{style:{display:"grid",gap:2,flex:1,minWidth:0}},h("strong",{style:{fontSize:12,color}},data.label),h("small",{style:{fontSize:11,color:tema_js_1.C.sub,lineHeight:1.35}},data.detail)),h("span",{"aria-hidden":true,style:{color:tema_js_1.C.sub}},"›"));
+ return h("button",{type:"button",disabled:driveSession.busy,onClick:()=>{if(!driveConnected()&&driveTrustHint()&&window.google?.accounts?.oauth2){driveConnect(()=>stateRef.current);}else onOpen();},style:{display:"flex",alignItems:"center",gap:9,width:"100%",padding:"10px 12px",margin:"0 0 12px",background:tema_js_1.C.card,border:"1px solid "+tema_js_1.C.divider,borderRadius:14,textAlign:"left",color:tema_js_1.C.text}},h("span",{style:{fontSize:18,color},"aria-hidden":true},data.tone==="good"?"✓":"☁"),h("span",{style:{display:"grid",gap:2,flex:1,minWidth:0}},h("strong",{style:{fontSize:12,color}},data.label),h("small",{style:{fontSize:11,color:tema_js_1.C.sub,lineHeight:1.35}},data.detail)),h("span",{"aria-hidden":true,style:{color:tema_js_1.C.sub}},"›"));
 };
 function driveNotify(){for(const f of driveSession.subscribers){try{f();}catch{}}}
 function driveStatus(message,error=false){driveSession.message=message;driveSession.error=error;driveNotify();}
@@ -1108,6 +1111,27 @@ async function driveResumeTrusted(state,gen){
   return await driveUnlockLatest(pass,driveStateText(state),true,rec.id);
  }catch(e){if(gen===d.gen)driveStatus("Kunde inte återuppta backup på betrodd enhet. Ange lösenfrasen manuellt.",true);return false;}
 }
+function driveConnect(getState){
+ const d=driveSession,oauth=window.google?.accounts?.oauth2;
+ if(!oauth||d.busy)return;
+ driveDisconnect("Öppnar Googles konto- och behörighetsdialog…");
+ const gen=d.gen;
+ d.busy=true;driveNotify();
+ const fail=(message)=>{if(gen===d.gen){d.busy=false;driveStatus(message,true);}};
+ try{
+  const client=oauth.initTokenClient({client_id:DRIVE_CLIENT,scope:DRIVE_SCOPE,include_granted_scopes:false,callback:async response=>{
+   if(gen!==d.gen)return;
+   if(response.error||!response.access_token||!oauth.hasGrantedAllScopes(response,DRIVE_SCOPE)){fail("Google godkände inte åtkomsten. Kontrollera att ditt konto har tillgång till appen.");return;}
+   const duration=Number(response.expires_in);
+   if(!Number.isFinite(duration)||duration<60){fail("Google gav ingen giltig anslutningstid.");return;}
+   d.token=response.access_token;d.expires=Date.now()+duration*1000;driveWatchExpiry();driveStatus("Ansluten till Google Drive. Inget har laddats upp.");
+   try{await driveList(gen);}catch(e){if(gen===d.gen)driveStatus(e.message,true);}
+   finally{if(gen===d.gen){d.busy=false;driveNotify();}}
+   if(gen===d.gen&&d.listed&&driveTrustHint())await driveResumeTrusted(getState(),gen);
+  },error_callback:()=>fail("Google-fönstret stängdes eller blockerades. Öppna appen i Chrome och försök igen.")});
+  client.requestAccessToken({prompt:driveTrustHint()?"":"select_account"});
+ }catch{fail("Kunde inte öppna Google-inloggningen. Prova i Chrome.");}
+}
 function DriveBackupPanel({state,aterstall}){
  const R=react_1.default,h=R.createElement;
  const [,render]=R.useState(0),[gis,setGis]=R.useState(false),[gisError,setGisError]=R.useState(false),[password,setPassword]=R.useState(""),[again,setAgain]=R.useState(""),[selected,setSelected]=R.useState(null),[verified,setVerified]=R.useState(null),[checking,setChecking]=R.useState(false),[localMsg,setLocalMsg]=R.useState("");
@@ -1125,26 +1149,11 @@ function DriveBackupPanel({state,aterstall}){
  },[]);
  const d=driveSession,connected=driveConnected(),existing=d.listed&&d.files.length>0;
  const passRef=R.useRef(null),againRef=R.useRef(null);
+ const stateRef=R.useRef(state);stateRef.current=state;
  const connect=()=>{
   if(!gis||d.busy||checking)return;
-  driveDisconnect("Öppnar Googles konto- och behörighetsdialog…");
-  const attempt=++connectAttempt.current,gen=d.gen;
   setSelected(null);setVerified(null);setPassword("");setAgain("");setShowDrivePassword(false);setLocalMsg("");
-  try{
-   const oauth=window.google.accounts.oauth2;
-   const client=oauth.initTokenClient({client_id:DRIVE_CLIENT,scope:DRIVE_SCOPE,include_granted_scopes:false,callback:async response=>{
-    if(!mounted.current||attempt!==connectAttempt.current||gen!==d.gen)return;
-    if(response.error||!response.access_token||!oauth.hasGrantedAllScopes(response,DRIVE_SCOPE)){driveStatus("Google godkände inte åtkomsten. Kontrollera att ditt konto har tillgång till appen.",true);return;}
-    const duration=Number(response.expires_in);
-    if(!Number.isFinite(duration)||duration<60){driveStatus("Google gav ingen giltig anslutningstid.",true);return;}
-    d.token=response.access_token;d.expires=Date.now()+duration*1000;driveWatchExpiry();driveStatus("Ansluten till Google Drive. Inget har laddats upp.");
-    d.busy=true;driveNotify();
-    try{await driveList(gen);}catch(e){if(gen===d.gen)driveStatus(e.message,true);}
-    finally{if(gen===d.gen){d.busy=false;driveNotify();}}
-    if(gen===d.gen&&d.listed&&driveTrustHint())await driveResumeTrusted(state,gen);
-   },error_callback:()=>{if(gen===d.gen)driveStatus("Google-fönstret stängdes eller blockerades. Öppna appen i Chrome och försök igen.",true);}});
-   client.requestAccessToken({prompt:driveTrustHint()?"":"select_account"});
-  }catch{driveStatus("Kunde inte öppna Google-inloggningen. Prova i Chrome.",true);}
+  driveConnect(()=>stateRef.current);
  };
  const save=async auto=>{
   if(!connected||d.busy||checking)return;
@@ -8000,7 +8009,7 @@ function SkuldSheet({ item, monthKey, monthLabel, onClose, onSave, onRemove }) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BUILD_ID = void 0;
-exports.BUILD_ID = "4.0-rc4-trusted-device";
+exports.BUILD_ID = "4.0-rc5-quick-reconnect";
 
 }};const cache={};function load(id){if(id==='react')return vv.default;if(id==='react-dom/client')return yv;if(id==='lucide-react')return load('icons.jsx');if(cache[id])return cache[id].exports;if(!modules[id])throw Error('Module not found '+id);const m=cache[id]={exports:{}};modules[id](m,m.exports,s=>{if(!s.startsWith('.'))return load(s);const bits=id.split('/');bits.pop();for(const p of s.split('/')){if(p==='..')bits.pop();else if(p!=='.')bits.push(p);}return load(bits.join('/'));});return m.exports;}
 load('entry.jsx');})();
