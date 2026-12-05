@@ -338,6 +338,7 @@ function useAppState() {
             const res=await (0, lagring_js_1.skrivSparadText)(text);
             if(!res)throw Error("Lagringen bekräftade inte återställningen.");
             vantar.current=false;
+            await installningar_jsx_1.forgetDriveDevice();
             window.location.reload();
         }
         catch (e) {
@@ -944,8 +945,33 @@ const DRIVE_ROOT="https://www.googleapis.com/drive/v3/files";
 const DRIVE_UPLOAD="https://www.googleapis.com/upload/drive/v3/files";
 const DRIVE_KIND="min-ekonomi-encrypted-v1";
 const DRIVE_STATUS_KEY="min-ekonomi-beta-drive-last-success-v1";
+const DRIVE_TRUST_KEY="min-ekonomi-beta-drive-trusted-v1";
+function driveTrustHint(){try{return localStorage.getItem(DRIVE_TRUST_KEY)==="1";}catch{return false;}}
+function driveSetTrustHint(on){try{if(on)localStorage.setItem(DRIVE_TRUST_KEY,"1");else localStorage.removeItem(DRIVE_TRUST_KEY);}catch{}}
+async function driveTrustDB(mode,action){
+ const db=await new Promise((resolve,reject)=>{const req=indexedDB.open("min-ekonomi-drive-device-v1",1);req.onupgradeneeded=()=>req.result.createObjectStore("device");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error("Lokal nyckellagring är blockerad."));});
+ try{return await new Promise((resolve,reject)=>{const tx=db.transaction("device",mode),req=action(tx.objectStore("device"));tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}
+}
+async function driveTrustRead(){return driveTrustDB("readonly",store=>store.get("backup"));}
+async function driveTrustForget(){driveSetTrustHint(false);try{await driveTrustDB("readwrite",store=>store.delete("backup"));}catch{}}
+async function driveTrustSave(pass,id){
+ if(!id)throw Error("Ingen bekräftad molnkopia att knyta enheten till.");
+ const key=await crypto.subtle.generateKey({name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(pass));
+ await driveTrustDB("readwrite",store=>store.put({key,iv,cipher,id},"backup"));
+ driveSetTrustHint(true);
+}
+async function driveTrustAdvance(id){
+ if(!driveTrustHint())return;
+ const rec=await driveTrustRead();
+ if(!rec)throw Error("Enhetens sparade nyckel saknas.");
+ await driveTrustDB("readwrite",store=>store.put({...rec,id},"backup"));
+}
+async function driveTrustPassword(rec){return new TextDecoder("utf-8",{fatal:true}).decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:rec.iv},rec.key,rec.cipher));}
+exports.forgetDriveDevice=driveTrustForget;
 function driveLastLocal(){try{const n=Number(localStorage.getItem(DRIVE_STATUS_KEY));return Number.isFinite(n)&&n>0&&n<=Date.now()?n:null;}catch{return null;}}
-const driveSession={token:null,expires:0,pass:null,auto:false,busy:false,last:null,lastLocal:driveLastLocal(),lastState:null,pending:null,latest:null,timer:null,expiryTimer:null,gen:0,message:"",error:false,files:[],listed:false,subscribers:new Set()};
+const driveSession={token:null,expires:0,pass:null,auto:false,busy:false,last:null,lastLocal:driveLastLocal(),lastState:null,lastFileId:null,pending:null,latest:null,timer:null,expiryTimer:null,gen:0,message:"",error:false,files:[],listed:false,subscribers:new Set()};
 function driveRememberSuccess(){driveSession.lastLocal=driveSession.last;try{localStorage.setItem(DRIVE_STATUS_KEY,String(driveSession.last));}catch{}}
 function driveWatchExpiry(){
  if(driveSession.expiryTimer)clearTimeout(driveSession.expiryTimer);
@@ -956,6 +982,7 @@ function driveTick(){if(driveSession.token&&!driveConnected())driveDisconnect("G
 function driveBadgeData(){
  const d=driveSession,connected=driveConnected(),pending=!!(d.auto&&d.pending&&d.pending!==d.lastState);
  if(d.busy&&connected)return {label:"Molnbackup pågår",detail:"Google Drive",tone:"neutral"};
+ if(!connected&&driveTrustHint())return {label:"Återanslut molnbackup",detail:"Betrodd enhet · anslut Google för att fortsätta",tone:"warning"};
  if(!connected&&d.lastLocal)return {label:"Molnbackup pausad",detail:"Anslut igen · senaste lokala bekräftelse "+new Date(d.lastLocal).toLocaleString("sv-SE",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}),tone:"warning"};
  if(!connected)return null;
  if(d.error)return {label:"Kontrollera molnbackup",detail:"Öppna Google Drive för information",tone:"warning"};
@@ -975,7 +1002,7 @@ function driveStatus(message,error=false){driveSession.message=message;driveSess
 function driveConnected(){return !!driveSession.token&&Date.now()<driveSession.expires-30000;}
 function driveStopTimer(){if(driveSession.timer)clearTimeout(driveSession.timer);driveSession.timer=null;}
 function driveDisconnect(message="Anslutningen har avslutats. Kopior på Google Drive finns kvar."){
- driveStopTimer();if(driveSession.expiryTimer)clearTimeout(driveSession.expiryTimer);Object.assign(driveSession,{token:null,expires:0,pass:null,auto:false,busy:false,last:null,lastState:null,pending:null,latest:null,expiryTimer:null,files:[],listed:false,gen:driveSession.gen+1});driveStatus(message);
+ driveStopTimer();if(driveSession.expiryTimer)clearTimeout(driveSession.expiryTimer);Object.assign(driveSession,{token:null,expires:0,pass:null,auto:false,busy:false,last:null,lastState:null,lastFileId:null,pending:null,latest:null,expiryTimer:null,files:[],listed:false,gen:driveSession.gen+1});driveStatus(message);
 }
 function driveCheck(gen){if(gen!==driveSession.gen)throw Error("Anslutningen ändrades.");if(!driveConnected())throw Error("Google-anslutningen har löpt ut. Anslut på nytt.");}
 async function driveRequest(url,options={},gen=driveSession.gen){
@@ -1029,7 +1056,8 @@ async function driveUpload(text,password,automatic=false){
   const body="--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(metadata)+"\r\n--"+boundary+"\r\nContent-Type: application/json\r\n\r\n"+encrypted+"\r\n--"+boundary+"--\r\n";
   const created=await (await driveRequest(DRIVE_UPLOAD+"?uploadType=multipart&fields=id,createdTime,name,size",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body},gen)).json();
   driveCheck(gen);if(!created.id)throw Error("Google bekräftade inte att filen sparades.");
-  driveSession.last=Date.now();driveSession.lastState=text;driveRememberSuccess();success=true;
+  driveSession.last=Date.now();driveSession.lastState=text;driveSession.lastFileId=created.id;driveRememberSuccess();success=true;
+  try{await driveTrustAdvance(created.id);}catch{driveSetTrustHint(false);}
   driveStatus("Krypterad kopia sparad på Google Drive.");
   try{await driveList(gen);}catch(e){if(gen===driveSession.gen){driveSession.listed=false;driveStatus("Kopian sparades, men listan kunde inte uppdateras. Uppdatera molnkopior före nästa manuella kopia.",true);}}
  }catch(e){if(gen===driveSession.gen)driveStatus("Molnbackup misslyckades: "+(e?.message||"okänt fel"),true);}
@@ -1051,7 +1079,7 @@ async function driveUnlockLatest(password,text,auto){
   const decoded=await decryptEconomyBackup(await res.text(),password);
   driveCheck(gen);
   const parsed=lagring_js_1.tolkaSakerhetskopia(decoded);
-  d.lastState=driveStateText(parsed);
+  d.lastState=driveStateText(parsed);d.lastFileId=latest.id;
   validated=true;
  }catch(e){if(gen===d.gen)driveStatus("Kunde inte låsa upp molnbackup: "+(e?.message||"okänt fel"),true);}
  finally{if(gen===d.gen){d.busy=false;driveNotify();}}
@@ -1069,10 +1097,20 @@ async function driveUnlockLatest(password,text,auto){
  else if(ok&&auto){driveSchedule();driveStatus("Automatisk backup återaktiverad. Ny krypterad kopia sparad.");}
  return ok;
 }
+async function driveResumeTrusted(state,gen){
+ if(!driveTrustHint())return false;
+ const d=driveSession;
+ try{
+  const rec=await driveTrustRead();driveCheck(gen);
+  if(!rec||!d.files.length||d.files[0].id!==rec.id){driveStatus("Den senaste molnkopian skiljer sig från den här enhetens. Kontrollera kopian och aktivera backup manuellt för att undvika att fel ekonomi sparas.",true);return false;}
+  const pass=await driveTrustPassword(rec);driveCheck(gen);
+  return await driveUnlockLatest(pass,driveStateText(state),true);
+ }catch(e){if(gen===d.gen)driveStatus("Kunde inte återuppta backup på betrodd enhet. Ange lösenfrasen manuellt.",true);return false;}
+}
 function DriveBackupPanel({state,aterstall}){
  const R=react_1.default,h=R.createElement;
  const [,render]=R.useState(0),[gis,setGis]=R.useState(false),[gisError,setGisError]=R.useState(false),[password,setPassword]=R.useState(""),[again,setAgain]=R.useState(""),[selected,setSelected]=R.useState(null),[verified,setVerified]=R.useState(null),[checking,setChecking]=R.useState(false),[localMsg,setLocalMsg]=R.useState("");
- const [showDrivePassword,setShowDrivePassword]=R.useState(false);
+ const [showDrivePassword,setShowDrivePassword]=R.useState(false),[trustDevice,setTrustDevice]=R.useState(driveTrustHint);
  const mounted=R.useRef(true),connectAttempt=R.useRef(0);
  R.useEffect(()=>{mounted.current=true;const f=()=>render(x=>x+1);driveSession.subscribers.add(f);return()=>{mounted.current=false;connectAttempt.current++;driveSession.subscribers.delete(f);};},[]);
  R.useEffect(()=>{
@@ -1102,8 +1140,9 @@ function DriveBackupPanel({state,aterstall}){
     d.busy=true;driveNotify();
     try{await driveList(gen);}catch(e){if(gen===d.gen)driveStatus(e.message,true);}
     finally{if(gen===d.gen){d.busy=false;driveNotify();}}
+    if(gen===d.gen&&d.listed&&driveTrustHint())await driveResumeTrusted(state,gen);
    },error_callback:()=>{if(gen===d.gen)driveStatus("Google-fönstret stängdes eller blockerades. Öppna appen i Chrome och försök igen.",true);}});
-   client.requestAccessToken({prompt:"select_account"});
+   client.requestAccessToken({prompt:driveTrustHint()?"":"select_account"});
   }catch{driveStatus("Kunde inte öppna Google-inloggningen. Prova i Chrome.",true);}
  };
  const save=async auto=>{
@@ -1117,15 +1156,17 @@ function DriveBackupPanel({state,aterstall}){
   if(!d.auto&&existing){
    if(!window.confirm("Använd den här enhetens ekonomi för nya molnkopior? Om det här är en ny mobil, kontrollera och återställ din tidigare kopia först. Äldre molnkopior raderas inte."))return;
    const ok=await driveUnlockLatest(pwd,text,auto);
+   if(ok&&auto&&trustDevice&&gen===d.gen){try{await driveTrustSave(pwd,d.lastFileId);}catch{setLocalMsg("Backup är aktiv, men enheten kunde inte komma ihåg lösenfrasen.");}}
    if(ok&&mounted.current){setPassword("");setAgain("");setShowDrivePassword(false);}
    return;
   }
   d.latest=text;
   const ok=await driveUpload(text,pwd,false);
   if(ok&&gen===d.gen&&auto){d.pass=pwd;d.auto=true;d.pending=d.latest||text;driveSchedule();driveStatus("Automatisk backup aktiv under den här sessionen. Kopian är sparad.");}
+  if(ok&&auto&&trustDevice&&gen===d.gen){try{await driveTrustSave(pwd,d.lastFileId);}catch{setLocalMsg("Backup är aktiv, men enheten kunde inte komma ihåg lösenfrasen.");}}
   if(ok&&mounted.current){setPassword("");setAgain("");setShowDrivePassword(false);}
  };
- const stop=()=>{d.auto=false;d.pass=null;driveStopTimer();driveStatus("Automatisk backup pausad. Sparade molnkopior finns kvar.");};
+ const stop=()=>{d.auto=false;d.pass=null;driveStopTimer();driveTrustForget();setTrustDevice(false);driveStatus("Automatisk backup pausad. Sparade molnkopior finns kvar.");};
  const refresh=async()=>{if(d.busy||checking||!connected)return;const gen=d.gen;d.busy=true;driveNotify();try{await driveList(gen);driveStatus("Molnkopior uppdaterade.");}catch(e){if(gen===d.gen)driveStatus(e.message,true);}finally{if(gen===d.gen){d.busy=false;driveSchedule();driveNotify();}}};
  const preview=async()=>{
   if(!selected||!password||!connected||d.busy||checking)return;
@@ -1157,18 +1198,21 @@ function DriveBackupPanel({state,aterstall}){
    h("small",null,d.auto&&connected?"Automatisk backup aktiv under denna session":"Automatisk backup av"),
    d.last&&h("small",null,"Senaste bekräftade kopia i denna session: "+new Date(d.last).toLocaleString("sv-SE")),
    !connected?btn(gis?"Anslut Google Drive":gisError?"Google-inloggning kunde inte laddas":"Förbereder Google-inloggning…",connect,true,!gis):btn("Koppla från denna session",()=>{driveDisconnect();setVerified(null);setSelected(null);setPassword("");setAgain("");setShowDrivePassword(false);})),
+  driveTrustHint()&&h("div",{style:{display:"grid",gap:6}},h("small",null,"Betrodd enhet: lösenfrasen är krypterad i webbläsarens lokala lagring. Google kan fortfarande kräva ny inloggning."),btn("Glöm betrodd enhet",async()=>{await driveTrustForget();setTrustDevice(false);driveNotify();})),
   d.message&&h("p",{role:d.error?"alert":"status",style:{fontSize:13,lineHeight:1.5,color:d.error?tema_js_1.C.red:tema_js_1.C.sub,margin:0}},d.message),
   connected&&!selected&&h("div",{style:{display:"grid",gap:10}},
    h("strong",null,"Skapa en ny säkerhetskopia"),
-   !d.auto&&h("p",{style:{fontSize:12,lineHeight:1.5,margin:0}},"Använd minst 16 tecken och spara lösenfrasen på en säker plats. Samma lösenfras behövs på nästa mobil. Lösenord och åtkomsttoken sparas bara i minnet under denna session."),
+   !d.auto&&h("p",{style:{fontSize:12,lineHeight:1.5,margin:0}},"Använd minst 16 tecken och spara lösenfrasen på en säker plats. Samma lösenfras behövs på nästa mobil. Åtkomsttoken sparas bara under sessionen. Du kan frivilligt komma ihåg lösenfrasen på en betrodd enhet."),
    !d.auto&&existing&&h("p",{style:{fontSize:12,lineHeight:1.5,margin:0}},"Tidigare kopia hittad. Ange dess lösenfras en gång. Appen kontrollerar den innan nya kopior sparas. På en ny mobil bör du först kontrollera och återställa din gamla kopia."),
    !d.auto&&pw(existing?"Lösenord till tidigare molnkopia":"Lösenord för molnbackup",password,setPassword,passRef),
    !d.auto&&!existing&&pw("Upprepa lösenord",again,setAgain,againRef),
    !d.auto&&showPw(),
    !d.auto&&existing&&h("small",{style:{lineHeight:1.5,color:tema_js_1.C.sub}},"Ange exakt den lösenfras som användes när molnkopian skapades, inte ditt Google-lösenord. Kontrollera stora och små bokstäver samt mellanslag. Du kan granska den tidigare kopian utan att återställa något."),
+   !d.auto&&h("label",{style:{display:"flex",alignItems:"flex-start",gap:8,fontSize:13,lineHeight:1.45}},h("input",{type:"checkbox",checked:trustDevice,disabled:locked,onChange:e=>{setTrustDevice(e.target.checked);if(!e.target.checked)driveTrustForget();}}),"Kom ihåg automatisk backup på denna betrodda enhet"),
+   !d.auto&&h("small",{style:{lineHeight:1.5,color:tema_js_1.C.sub}},"Frivilligt: lösenfrasen lagras krypterad med en lokal nyckel. Använd endast på din egen låsta mobil. Kod som körs på appens webbplats kan använda nyckeln; detta är inte samma skydd som att ange lösenfrasen varje gång."),
    btn("Spara krypterad molnkopia nu",()=>save(false),true),
    d.auto?btn("Pausa automatisk backup",stop):btn(existing?"Återaktivera automatisk backup":"Aktivera automatisk backup",()=>save(true)),
-   h("small",{style:{lineHeight:1.5,color:tema_js_1.C.sub}},"När automatiken är på sparas ändrad ekonomi efter minst en minut, högst en gång per fem minuter. Upprepade ändringar flyttar inte fram en redan planerad kopia. Ny kopia skapas utan att ersätta äldre. Ingen uppladdning när appen är stängd. Vid ny session eller utgången Google-åtkomst måste du ansluta igen.")),
+   h("small",{style:{lineHeight:1.5,color:tema_js_1.C.sub}},"När automatiken är på sparas ändrad ekonomi efter minst en minut, högst en gång per fem minuter. Upprepade ändringar flyttar inte fram en redan planerad kopia. Ny kopia skapas utan att ersätta äldre. Ingen uppladdning när appen är stängd. Vid ny session eller utgången Google-åtkomst behöver du ansluta igen. På en betrodd enhet återupptas backupen efter kontroll av senaste kopian.")),
   connected&&h("div",{style:{display:"grid",gap:9}},h("strong",null,"Tidigare molnkopior"),btn("Uppdatera molnkopior",refresh),d.listed&&!d.files.length&&h("small",null,"Inga molnkopior hittades."),
    d.files.slice(0,30).map(f=>btn(new Date(f.createdTime).toLocaleString("sv-SE")+" · "+Math.ceil(Number(f.size||0)/1024)+" kB",()=>{setSelected(f);setVerified(null);setPassword("");setAgain("");setShowDrivePassword(false);setLocalMsg("");}))),
   selected&&connected&&h("div",{style:{display:"grid",gap:9,padding:12,border:"1px solid "+tema_js_1.C.divider,borderRadius:14}},
@@ -7953,7 +7997,7 @@ function SkuldSheet({ item, monthKey, monthLabel, onClose, onSave, onRemove }) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BUILD_ID = void 0;
-exports.BUILD_ID = "4.0-rc3-drive-password-visibility";
+exports.BUILD_ID = "4.0-rc4-trusted-device";
 
 }};const cache={};function load(id){if(id==='react')return vv.default;if(id==='react-dom/client')return yv;if(id==='lucide-react')return load('icons.jsx');if(cache[id])return cache[id].exports;if(!modules[id])throw Error('Module not found '+id);const m=cache[id]={exports:{}};modules[id](m,m.exports,s=>{if(!s.startsWith('.'))return load(s);const bits=id.split('/');bits.pop();for(const p of s.split('/')){if(p==='..')bits.pop();else if(p!=='.')bits.push(p);}return load(bits.join('/'));});return m.exports;}
 load('entry.jsx');})();
